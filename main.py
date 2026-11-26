@@ -1,3 +1,4 @@
+
 import pygame
 import sys
 
@@ -5,7 +6,9 @@ from settings import (
     WIDTH,
     HEIGHT,
     FPS,
-    BACKGROUND_COLOR
+    BACKGROUND_COLOR,
+    PLAYER_WIDTH,
+    PLAYER_HEIGHT
 )
 
 from entities.player import Player
@@ -52,6 +55,10 @@ current_stage = 1
 
 death_start_time = 0
 death_duration = 3000
+
+
+# Personagem selecionado
+selected_character = "aren"
 
 
 # Sistemas
@@ -111,7 +118,7 @@ def reset_spawn_system():
     spawn_type_index = 0
 
 
-def start_new_game():
+def start_new_game(character_choice=None):
 
     global current_stage
     global level
@@ -122,11 +129,20 @@ def start_new_game():
     global projectiles
     global collision_detected
     global game_state
+    global selected_character
+
+    if character_choice is not None:
+        selected_character = character_choice
 
     current_stage = 1
 
     level = Level(current_stage)
-    player = Player(100, 600)
+    player = Player(
+        100,
+        600,
+        selected_character
+    )
+
     stats = PlayerStats()
 
     camera = Camera()
@@ -139,7 +155,9 @@ def start_new_game():
 
     game_state = "playing"
 
-    print("[ARITHVALE] Uma nova jornada começou.")
+    print(
+        f"[ARITHVALE] {selected_character.capitalize()} iniciou uma nova jornada."
+    )
 
 
 def draw_centered_text(text, font, color, y):
@@ -188,15 +206,15 @@ def draw_button(text, rect, mouse_position):
         border_radius=12
     )
 
-    text = button_font.render(
+    rendered_text = button_font.render(
         text,
         True,
         (255, 255, 255)
     )
 
     screen.blit(
-        text,
-        text.get_rect(center=rect.center)
+        rendered_text,
+        rendered_text.get_rect(center=rect.center)
     )
 
 
@@ -247,7 +265,92 @@ def draw_menu_background():
         )
 
 
-# Retângulos dos botões
+def draw_character_card(rect, character, selected):
+
+    # Cores de destaque
+    if selected:
+        border_color = (225, 195, 255)
+        background_color = (65, 48, 105)
+    else:
+        border_color = (95, 85, 135)
+        background_color = (35, 30, 65)
+
+    pygame.draw.rect(
+        screen,
+        background_color,
+        rect,
+        border_radius=16
+    )
+
+    pygame.draw.rect(
+        screen,
+        border_color,
+        rect,
+        width=4 if selected else 2,
+        border_radius=16
+    )
+
+    # Nome e identificação
+    if character == "aren":
+        name = "AREN"
+        description = "Protagonista masculino"
+    else:
+        name = "LIORA"
+        description = "Protagonista feminina"
+
+    name_text = subtitle_font.render(
+        name,
+        True,
+        (235, 220, 255)
+    )
+
+    screen.blit(
+        name_text,
+        name_text.get_rect(
+            center=(rect.centerx, rect.top + 42)
+        )
+    )
+
+    # Desenho do personagem
+    preview_player = Player(
+        rect.centerx - PLAYER_WIDTH // 2,
+        rect.top + 85,
+        character
+    )
+
+    preview_player.draw(screen, 0)
+
+    description_text = small_font.render(
+        description,
+        True,
+        (190, 180, 220)
+    )
+
+    screen.blit(
+        description_text,
+        description_text.get_rect(
+            center=(rect.centerx, rect.bottom - 28)
+        )
+    )
+
+    # Indicação de seleção
+    if selected:
+
+        selected_text = small_font.render(
+            "SELECIONADO",
+            True,
+            (255, 220, 130)
+        )
+
+        screen.blit(
+            selected_text,
+            selected_text.get_rect(
+                center=(rect.centerx, rect.bottom + 20)
+            )
+        )
+
+
+# Botões do menu principal
 start_button = pygame.Rect(
     WIDTH // 2 - 170,
     390,
@@ -269,6 +372,36 @@ quit_button = pygame.Rect(
     65
 )
 
+# Botões da seleção
+aren_card = pygame.Rect(
+    WIDTH // 2 - 285,
+    245,
+    250,
+    260
+)
+
+liora_card = pygame.Rect(
+    WIDTH // 2 + 35,
+    245,
+    250,
+    260
+)
+
+confirm_character_button = pygame.Rect(
+    WIDTH // 2 - 170,
+    555,
+    340,
+    60
+)
+
+back_character_button = pygame.Rect(
+    WIDTH // 2 - 150,
+    630,
+    300,
+    55
+)
+
+# Botão da tela de comandos
 back_button = pygame.Rect(
     WIDTH // 2 - 150,
     590,
@@ -303,7 +436,7 @@ while running:
 
                     if start_button.collidepoint(event.pos):
 
-                        start_new_game()
+                        game_state = "character_select"
 
                     elif controls_button.collidepoint(event.pos):
 
@@ -312,6 +445,53 @@ while running:
                     elif quit_button.collidepoint(event.pos):
 
                         running = False
+
+        # Seleção de personagem
+        elif game_state == "character_select":
+
+            if event.type == pygame.MOUSEBUTTONDOWN:
+
+                if event.button == 1:
+
+                    if aren_card.collidepoint(event.pos):
+
+                        selected_character = "aren"
+
+                    elif liora_card.collidepoint(event.pos):
+
+                        selected_character = "liora"
+
+                    elif confirm_character_button.collidepoint(event.pos):
+
+                        start_new_game(selected_character)
+
+                    elif back_character_button.collidepoint(event.pos):
+
+                        game_state = "menu"
+
+            if event.type == pygame.KEYDOWN:
+
+                if event.key == pygame.K_ESCAPE:
+
+                    game_state = "menu"
+
+                elif event.key in (
+                    pygame.K_LEFT,
+                    pygame.K_a
+                ):
+
+                    selected_character = "aren"
+
+                elif event.key in (
+                    pygame.K_RIGHT,
+                    pygame.K_d
+                ):
+
+                    selected_character = "liora"
+
+                elif event.key == pygame.K_RETURN:
+
+                    start_new_game(selected_character)
 
         # Tela de comandos
         elif game_state == "controls":
@@ -382,7 +562,12 @@ while running:
                         current_stage += 1
 
                         level = Level(current_stage)
-                        player = Player(100, 600)
+
+                        player = Player(
+                            100,
+                            600,
+                            selected_character
+                        )
 
                         camera = Camera()
                         math_battle = MathBattle()
@@ -472,6 +657,61 @@ while running:
             "Deixar Arithvale",
             quit_button,
             mouse_position
+        )
+
+    # ==================================================
+    # SELEÇÃO DE PERSONAGEM
+    # ==================================================
+
+    elif game_state == "character_select":
+
+        screen.fill((17, 14, 40))
+
+        draw_centered_text(
+            "ESCOLHA SEU EXPLORADOR",
+            title_font,
+            (215, 190, 255),
+            105
+        )
+
+        draw_centered_text(
+            "Duas jornadas. Um mesmo destino.",
+            subtitle_font,
+            (190, 180, 225),
+            165
+        )
+
+        # Cartão de Aren
+        draw_character_card(
+            aren_card,
+            "aren",
+            selected_character == "aren"
+        )
+
+        # Cartão de Liora
+        draw_character_card(
+            liora_card,
+            "liora",
+            selected_character == "liora"
+        )
+
+        draw_button(
+            "Confirmar escolha",
+            confirm_character_button,
+            mouse_position
+        )
+
+        draw_button(
+            "Retornar ao menu",
+            back_character_button,
+            mouse_position
+        )
+
+        draw_centered_text(
+            "Use as setas para escolher ou clique no personagem.",
+            small_font,
+            (175, 165, 205),
+            HEIGHT - 18
         )
 
     # ==================================================
