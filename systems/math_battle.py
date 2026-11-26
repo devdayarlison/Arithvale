@@ -29,8 +29,10 @@ class MathBattle:
 
         self.active = True
         self.enemy = enemy
+
         self.answer_text = ""
         self.feedback = ""
+        self.feedback_until = 0
 
         self.generate_question()
 
@@ -39,10 +41,12 @@ class MathBattle:
         while True:
 
             operation = random.choice(["+", "-", "x"])
+
             a = random.randint(2, 12)
             b = random.randint(2, 12)
 
             if operation == "+":
+
                 answer = a + b
 
             elif operation == "-":
@@ -53,6 +57,7 @@ class MathBattle:
                 answer = a - b
 
             else:
+
                 answer = a * b
 
             question = f"{a} {operation} {b}"
@@ -62,6 +67,7 @@ class MathBattle:
 
         self.question = question
         self.correct_answer = answer
+
         self.last_question = question
         self.answer_text = ""
 
@@ -83,9 +89,11 @@ class MathBattle:
                 return
 
             try:
+
                 player_answer = int(self.answer_text)
 
             except ValueError:
+
                 return
 
             if player_answer == self.correct_answer:
@@ -93,31 +101,44 @@ class MathBattle:
                 if stats.lives < stats.max_lives:
                     stats.lives += 1
 
-                # Remove o inimigo da lista correspondente
+                # Remove o inimigo derrotado
                 if self.enemy in level.enemies:
+
                     level.enemies.remove(self.enemy)
 
                 elif self.enemy in level.flying_enemies:
+
                     level.flying_enemies.remove(self.enemy)
 
                 elif self.enemy in level.underground_enemies:
+
                     level.underground_enemies.remove(self.enemy)
 
-                self.feedback = "Resposta correta! Inimigo derrotado!"
-                self.feedback_color = (80, 230, 120)
+                self.feedback = (
+                    "Equacao resolvida! A criatura perdeu sua energia."
+                )
+
+                self.feedback_color = (100, 240, 160)
 
                 self.active = False
                 self.enemy = None
 
             else:
 
-                stats.take_damage()
+                # O erro matemático sempre retira uma vida.
+                stats.take_damage(ignore_shield=True)
 
-                self.feedback = "Resposta incorreta! Voce perdeu 1 vida."
-                self.feedback_color = (255, 90, 90)
+                self.feedback = (
+                    "Calculo instavel! Voce perdeu uma vida."
+                )
 
-                self.feedback_until = pygame.time.get_ticks() + 1000
+                self.feedback_color = (255, 100, 100)
 
+                self.feedback_until = (
+                    pygame.time.get_ticks() + 1200
+                )
+
+                # Nova equação para a próxima tentativa
                 self.generate_question()
 
         elif event.unicode.isdigit():
@@ -133,41 +154,57 @@ class MathBattle:
         width, height = screen.get_size()
 
         overlay = pygame.Surface((width, height))
-        overlay.set_alpha(190)
-        overlay.fill((0, 0, 0))
+        overlay.set_alpha(195)
+        overlay.fill((8, 8, 25))
+
         screen.blit(overlay, (0, 0))
 
         panel = pygame.Rect(
-            width // 2 - 300,
-            height // 2 - 190,
-            600,
-            380
+            width // 2 - 310,
+            height // 2 - 200,
+            620,
+            400
         )
 
         pygame.draw.rect(
             screen,
-            (35, 35, 55),
+            (25, 25, 55),
             panel,
             border_radius=18
         )
 
         pygame.draw.rect(
             screen,
-            (120, 120, 160),
+            (120, 100, 210),
             panel,
             width=3,
             border_radius=18
         )
 
         title = self.title_font.render(
-            "BATALHA MATEMATICA",
+            "DESAFIO DOS SIMBOLOS",
             True,
-            (255, 220, 80)
+            (220, 190, 255)
         )
 
         screen.blit(
             title,
-            title.get_rect(center=(width // 2, height // 2 - 140))
+            title.get_rect(
+                center=(width // 2, height // 2 - 150)
+            )
+        )
+
+        subtitle = self.info_font.render(
+            "Resolva a equacao para romper a energia da criatura.",
+            True,
+            (190, 190, 220)
+        )
+
+        screen.blit(
+            subtitle,
+            subtitle.get_rect(
+                center=(width // 2, height // 2 - 105)
+            )
         )
 
         question = self.question_font.render(
@@ -178,19 +215,21 @@ class MathBattle:
 
         screen.blit(
             question,
-            question.get_rect(center=(width // 2, height // 2 - 55))
+            question.get_rect(
+                center=(width // 2, height // 2 - 40)
+            )
         )
 
         answer_box = pygame.Rect(
             width // 2 - 110,
-            height // 2,
+            height // 2 + 15,
             220,
             55
         )
 
         pygame.draw.rect(
             screen,
-            (245, 245, 245),
+            (240, 240, 250),
             answer_box,
             border_radius=8
         )
@@ -198,7 +237,7 @@ class MathBattle:
         answer = self.input_font.render(
             self.answer_text,
             True,
-            (20, 20, 20)
+            (20, 20, 35)
         )
 
         screen.blit(
@@ -207,25 +246,29 @@ class MathBattle:
         )
 
         instruction = self.info_font.render(
-            "Digite sua resposta e pressione ENTER",
+            "Digite o resultado e pressione ENTER",
             True,
-            (210, 210, 210)
+            (205, 205, 225)
         )
 
         screen.blit(
             instruction,
-            instruction.get_rect(center=(width // 2, height // 2 + 90))
+            instruction.get_rect(
+                center=(width // 2, height // 2 + 95)
+            )
         )
 
         lives = self.info_font.render(
-            f"VIDAS: {stats.lives}/{stats.max_lives}",
+            f"ENERGIA: {stats.lives}/{stats.max_lives}",
             True,
-            (255, 255, 255)
+            (255, 220, 130)
         )
 
         screen.blit(
             lives,
-            lives.get_rect(center=(width // 2, height // 2 + 135))
+            lives.get_rect(
+                center=(width // 2, height // 2 + 140)
+            )
         )
 
         if pygame.time.get_ticks() < self.feedback_until:
@@ -238,5 +281,7 @@ class MathBattle:
 
             screen.blit(
                 feedback,
-                feedback.get_rect(center=(width // 2, height // 2 + 170))
+                feedback.get_rect(
+                    center=(width // 2, height // 2 + 180)
+                )
             )

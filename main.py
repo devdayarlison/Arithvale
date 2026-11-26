@@ -1,4 +1,3 @@
-
 import pygame
 import sys
 
@@ -24,16 +23,6 @@ from systems.math_battle import MathBattle
 from systems.concurrency_manager import ConcurrencyManager
 
 
-# Reinicia todos os elementos do jogo
-def reset_game():
-
-    new_level = Level(1)
-    new_player = Player(100, 600)
-    new_stats = PlayerStats()
-
-    return new_level, new_player, new_stats
-
-
 pygame.init()
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -45,17 +34,36 @@ pygame.display.set_caption(
 clock = pygame.time.Clock()
 
 
-# Sistemas
+# Fontes
+title_font = pygame.font.Font(None, 105)
+subtitle_font = pygame.font.Font(None, 32)
+button_font = pygame.font.Font(None, 42)
+info_font = pygame.font.Font(None, 30)
+small_font = pygame.font.Font(None, 25)
+message_font = pygame.font.Font(None, 42)
+stage_font = pygame.font.Font(None, 36)
+narrative_font = pygame.font.Font(None, 26)
+
+
+# Estados do jogo
+game_state = "menu"
+
 current_stage = 1
 
-level = Level(current_stage)
-camera = Camera()
-stats = PlayerStats()
+death_start_time = 0
+death_duration = 3000
+
+
+# Sistemas
+level = None
+player = None
+stats = None
+camera = None
 hud = HUD()
-math_battle = MathBattle()
+math_battle = None
 
 
-# Sistema de concorrência
+# Concorrência
 concurrency = ConcurrencyManager()
 
 pending_enemy_spawns = {
@@ -82,31 +90,191 @@ enemy_types = [
 spawn_type_index = 0
 
 
-# Jogador
-player = Player(100, 600)
-
-# Projéteis
+# Elementos do jogador
 projectiles = []
-
 collision_detected = False
 
 
-# Estados do jogo:
-# playing = jogo em andamento
-# death = tela de derrota
-# victory = tela de vitória
-game_state = "playing"
+def reset_spawn_system():
 
-# Controle da tela de morte
-death_start_time = 0
-death_duration = 3000
+    global pending_enemy_spawns
+    global last_spawn_request
+    global spawn_type_index
+
+    pending_enemy_spawns = {
+        "terrestrial": 0,
+        "flying": 0,
+        "underground": 0
+    }
+
+    last_spawn_request = pygame.time.get_ticks()
+    spawn_type_index = 0
 
 
-# Fontes
-victory_font = pygame.font.Font(None, 90)
-death_font = pygame.font.Font(None, 90)
-message_font = pygame.font.Font(None, 42)
-stage_font = pygame.font.Font(None, 36)
+def start_new_game():
+
+    global current_stage
+    global level
+    global player
+    global stats
+    global camera
+    global math_battle
+    global projectiles
+    global collision_detected
+    global game_state
+
+    current_stage = 1
+
+    level = Level(current_stage)
+    player = Player(100, 600)
+    stats = PlayerStats()
+
+    camera = Camera()
+    math_battle = MathBattle()
+
+    projectiles = []
+    collision_detected = False
+
+    reset_spawn_system()
+
+    game_state = "playing"
+
+    print("[ARITHVALE] Uma nova jornada começou.")
+
+
+def draw_centered_text(text, font, color, y):
+
+    rendered = font.render(
+        text,
+        True,
+        color
+    )
+
+    rect = rendered.get_rect(
+        center=(WIDTH // 2, y)
+    )
+
+    screen.blit(rendered, rect)
+
+
+def draw_button(text, rect, mouse_position):
+
+    hovered = rect.collidepoint(mouse_position)
+
+    background_color = (
+        (95, 75, 155)
+        if hovered
+        else (48, 42, 85)
+    )
+
+    border_color = (
+        (220, 190, 255)
+        if hovered
+        else (120, 105, 180)
+    )
+
+    pygame.draw.rect(
+        screen,
+        background_color,
+        rect,
+        border_radius=12
+    )
+
+    pygame.draw.rect(
+        screen,
+        border_color,
+        rect,
+        width=2,
+        border_radius=12
+    )
+
+    text = button_font.render(
+        text,
+        True,
+        (255, 255, 255)
+    )
+
+    screen.blit(
+        text,
+        text.get_rect(center=rect.center)
+    )
+
+
+def draw_menu_background():
+
+    screen.fill((15, 13, 35))
+
+    # Horizonte mágico
+    pygame.draw.rect(
+        screen,
+        (25, 22, 55),
+        (0, 420, WIDTH, 300)
+    )
+
+    # Estruturas ao fundo
+    for x in range(50, WIDTH, 180):
+
+        pygame.draw.rect(
+            screen,
+            (35, 31, 72),
+            (x, 360, 65, 300)
+        )
+
+        pygame.draw.polygon(
+            screen,
+            (45, 38, 90),
+            [
+                (x - 15, 360),
+                (x + 32, 290),
+                (x + 80, 360)
+            ]
+        )
+
+    # Símbolos luminosos decorativos
+    symbols = ["+", "x", "=", "÷"]
+
+    for i, symbol in enumerate(symbols):
+
+        text = subtitle_font.render(
+            symbol,
+            True,
+            (115, 95, 190)
+        )
+
+        screen.blit(
+            text,
+            (130 + i * 290, 170 + (i % 2) * 35)
+        )
+
+
+# Retângulos dos botões
+start_button = pygame.Rect(
+    WIDTH // 2 - 170,
+    390,
+    340,
+    65
+)
+
+controls_button = pygame.Rect(
+    WIDTH // 2 - 170,
+    475,
+    340,
+    65
+)
+
+quit_button = pygame.Rect(
+    WIDTH // 2 - 170,
+    560,
+    340,
+    65
+)
+
+back_button = pygame.Rect(
+    WIDTH // 2 - 150,
+    590,
+    300,
+    60
+)
 
 
 running = True
@@ -116,485 +284,598 @@ while running:
 
     jump_pressed = False
 
+    mouse_position = pygame.mouse.get_pos()
+
     # Eventos
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
+
             running = False
             continue
 
-        # Na tela de vitória ou derrota, ignora comandos do jogo
-        if game_state != "playing":
-            continue
+        # Menu principal
+        if game_state == "menu":
 
-        if math_battle.active:
+            if event.type == pygame.MOUSEBUTTONDOWN:
 
-            math_battle.handle_event(
-                event,
-                stats,
-                level
-            )
+                if event.button == 1:
 
-        elif event.type == pygame.KEYDOWN:
+                    if start_button.collidepoint(event.pos):
 
-            # Pulo
-            if event.key in (
-                pygame.K_SPACE,
-                pygame.K_w,
-                pygame.K_UP
-            ):
-                jump_pressed = True
+                        start_new_game()
 
-            # Disparo
-            if event.key == pygame.K_f:
+                    elif controls_button.collidepoint(event.pos):
 
-                if stats.use_ammo():
+                        game_state = "controls"
 
-                    if player.direction == 1:
-                        projectile_x = player.rect.right
-                    else:
-                        projectile_x = player.rect.left - 18
+                    elif quit_button.collidepoint(event.pos):
 
-                    projectile_y = player.rect.centery - 4
+                        running = False
 
-                    projectiles.append(
-                        Projectile(
-                            projectile_x,
-                            projectile_y,
-                            player.direction
+        # Tela de comandos
+        elif game_state == "controls":
+
+            if event.type == pygame.MOUSEBUTTONDOWN:
+
+                if (
+                    event.button == 1
+                    and back_button.collidepoint(event.pos)
+                ):
+
+                    game_state = "menu"
+
+            if event.type == pygame.KEYDOWN:
+
+                if event.key == pygame.K_ESCAPE:
+                    game_state = "menu"
+
+        # Durante a partida
+        elif game_state == "playing":
+
+            if math_battle.active:
+
+                math_battle.handle_event(
+                    event,
+                    stats,
+                    level
+                )
+
+            elif event.type == pygame.KEYDOWN:
+
+                # Pulo
+                if event.key in (
+                    pygame.K_SPACE,
+                    pygame.K_w,
+                    pygame.K_UP
+                ):
+                    jump_pressed = True
+
+                # Disparo
+                if event.key == pygame.K_f:
+
+                    if stats.use_ammo():
+
+                        if player.direction == 1:
+                            projectile_x = player.rect.right
+                        else:
+                            projectile_x = player.rect.left - 18
+
+                        projectile_y = player.rect.centery - 4
+
+                        projectiles.append(
+                            Projectile(
+                                projectile_x,
+                                projectile_y,
+                                player.direction
+                            )
                         )
-                    )
 
-            # Ativar Marco
-            if (
-                event.key == pygame.K_e
-                and level.can_activate_marker(player)
-            ):
+                # Ativar Marco
+                if (
+                    event.key == pygame.K_e
+                    and level.can_activate_marker(player)
+                ):
 
-                if current_stage < 3:
+                    if current_stage < 3:
 
-                    current_stage += 1
+                        current_stage += 1
 
-                    level = Level(current_stage)
+                        level = Level(current_stage)
+                        player = Player(100, 600)
 
-                    player = Player(100, 600)
+                        camera = Camera()
+                        math_battle = MathBattle()
 
-                    camera = Camera()
+                        projectiles = []
+                        collision_detected = False
 
-                    math_battle = MathBattle()
+                        reset_spawn_system()
 
-                    projectiles = []
+                        print(
+                            f"[ARITHVALE] Fragmento {current_stage} revelado."
+                        )
 
-                    collision_detected = False
+                    else:
 
-                    pending_enemy_spawns = {
-                        "terrestrial": 0,
-                        "flying": 0,
-                        "underground": 0
-                    }
+                        game_state = "victory"
 
-                    last_spawn_request = pygame.time.get_ticks()
+                        print(
+                            "[ARITHVALE] A jornada foi concluida."
+                        )
 
-                    print(
-                        f"[MAIN] Avançou para a fase {current_stage}"
-                    )
+        # Tela de vitória
+        elif game_state == "victory":
 
-                else:
+            if event.type == pygame.KEYDOWN:
 
-                    game_state = "victory"
+                if event.key == pygame.K_ESCAPE:
+                    game_state = "menu"
 
-                    print(
-                        "[MAIN] Arithvale concluído!"
-                    )
+                elif event.key == pygame.K_RETURN:
+                    start_new_game()
 
-    # Verifica se o jogador perdeu todas as vidas
-    if game_state == "playing" and stats.is_dead():
+        # Tela de derrota
+        elif game_state == "death":
 
-        game_state = "death"
+            pass
 
-        death_start_time = pygame.time.get_ticks()
+    # ==================================================
+    # MENU PRINCIPAL
+    # ==================================================
 
-        print(
-            "[MAIN] Todas as vidas foram perdidas."
+    if game_state == "menu":
+
+        draw_menu_background()
+
+        draw_centered_text(
+            "ARITHVALE",
+            title_font,
+            (215, 190, 255),
+            190
         )
 
-    # Tela de derrota
-    if game_state == "death":
+        draw_centered_text(
+            "Aventura Além dos Números",
+            subtitle_font,
+            (190, 180, 225),
+            255
+        )
+
+        draw_centered_text(
+            "Os antigos simbolos aguardam um novo explorador.",
+            info_font,
+            (170, 165, 205),
+            305
+        )
+
+        draw_centered_text(
+            "Agora, aquilo de que tanto tentava fugir se tornou sua única chance de escapar.",
+            narrative_font,
+            (220, 210, 240),
+            350
+        )
+
+        draw_button(
+            "Iniciar jornada",
+            start_button,
+            mouse_position
+        )
+
+        draw_button(
+            "Conhecer os comandos",
+            controls_button,
+            mouse_position
+        )
+
+        draw_button(
+            "Deixar Arithvale",
+            quit_button,
+            mouse_position
+        )
+
+    # ==================================================
+    # TELA DE COMANDOS
+    # ==================================================
+
+    elif game_state == "controls":
+
+        screen.fill((17, 15, 38))
+
+        draw_centered_text(
+            "GUIA DO EXPLORADOR",
+            title_font,
+            (215, 190, 255),
+            105
+        )
+
+        draw_centered_text(
+            "Os simbolos de Arithvale respondem aos seus comandos.",
+            info_font,
+            (190, 180, 225),
+            170
+        )
+
+        controls = [
+            ("A / Seta esquerda", "Caminhar para a esquerda"),
+            ("D / Seta direita", "Caminhar para a direita"),
+            ("ESPACO / W / Seta cima", "Saltar"),
+            ("F", "Disparar um projétil"),
+            ("E", "Despertar um Marco de Arithvale"),
+            ("ENTER", "Confirmar resposta matemática"),
+            ("BACKSPACE", "Apagar número digitado")
+        ]
+
+        start_y = 250
+
+        for index, (key, description) in enumerate(controls):
+
+            y = start_y + index * 43
+
+            key_text = subtitle_font.render(
+                key,
+                True,
+                (255, 220, 130)
+            )
+
+            description_text = info_font.render(
+                description,
+                True,
+                (225, 225, 240)
+            )
+
+            screen.blit(
+                key_text,
+                (WIDTH // 2 - 350, y)
+            )
+
+            screen.blit(
+                description_text,
+                (WIDTH // 2 - 40, y)
+            )
+
+        draw_button(
+            "Retornar ao menu",
+            back_button,
+            mouse_position
+        )
+
+    # ==================================================
+    # DERROTA
+    # ==================================================
+
+    elif game_state == "death":
 
         current_time = pygame.time.get_ticks()
 
-        # Aguarda 3 segundos antes de reiniciar
         if current_time - death_start_time >= death_duration:
 
-            level, player, stats = reset_game()
+            start_new_game()
 
-            current_stage = 1
+        else:
 
-            camera = Camera()
-            math_battle = MathBattle()
+            screen.fill((22, 12, 38))
 
-            projectiles = []
+            draw_centered_text(
+                "A ENERGIA SE DISSIPOU...",
+                title_font,
+                (210, 100, 160),
+                HEIGHT // 2 - 90
+            )
 
-            collision_detected = False
+            draw_centered_text(
+                "Os caminhos de Arithvale aguardam seu retorno.",
+                message_font,
+                (225, 205, 240),
+                HEIGHT // 2
+            )
 
-            pending_enemy_spawns = {
-                "terrestrial": 0,
-                "flying": 0,
-                "underground": 0
-            }
+            draw_centered_text(
+                "Uma nova jornada esta prestes a comecar.",
+                info_font,
+                (175, 165, 205),
+                HEIGHT // 2 + 65
+            )
 
-            last_spawn_request = pygame.time.get_ticks()
+    # ==================================================
+    # VITÓRIA
+    # ==================================================
 
-            game_state = "playing"
+    elif game_state == "victory":
+
+        screen.fill((18, 24, 48))
+
+        draw_centered_text(
+            "O CAMINHO FOI REVELADO!",
+            title_font,
+            (150, 240, 190),
+            HEIGHT // 2 - 100
+        )
+
+        draw_centered_text(
+            "Voce atravessou os tres fragmentos de Arithvale.",
+            message_font,
+            (230, 225, 245),
+            HEIGHT // 2 - 20
+        )
+
+        draw_centered_text(
+            "Sua jornada agora faz parte das historias deste mundo.",
+            info_font,
+            (190, 185, 220),
+            HEIGHT // 2 + 45
+        )
+
+        draw_centered_text(
+            "ENTER: Nova jornada     ESC: Menu principal",
+            small_font,
+            (255, 220, 130),
+            HEIGHT // 2 + 125
+        )
+
+    # ==================================================
+    # PARTIDA
+    # ==================================================
+
+    elif game_state == "playing":
+
+        # Verifica derrota
+        if stats.is_dead():
+
+            game_state = "death"
+            death_start_time = pygame.time.get_ticks()
 
             print(
-                "[MAIN] Reiniciando o jogo desde a fase 1."
+                "[ARITHVALE] A energia do explorador se dissipou."
             )
 
-        # Desenha a tela de derrota
-        screen.fill((35, 15, 20))
+        else:
 
-        death_text = death_font.render(
-            "VOCE MORREU!",
-            True,
-            (230, 65, 65)
-        )
+            # Recebe resultados das threads
+            for result in concurrency.get_results():
 
-        subtitle = message_font.render(
-            "Todas as suas vidas foram perdidas.",
-            True,
-            (255, 255, 255)
-        )
+                enemy_type = result["enemy_type"]
 
-        restart_text = message_font.render(
-            "Preparando um novo inicio...",
-            True,
-            (200, 200, 200)
-        )
-
-        death_rect = death_text.get_rect(
-            center=(WIDTH // 2, HEIGHT // 2 - 80)
-        )
-
-        subtitle_rect = subtitle.get_rect(
-            center=(WIDTH // 2, HEIGHT // 2)
-        )
-
-        restart_rect = restart_text.get_rect(
-            center=(WIDTH // 2, HEIGHT // 2 + 65)
-        )
-
-        screen.blit(death_text, death_rect)
-        screen.blit(subtitle, subtitle_rect)
-        screen.blit(restart_text, restart_rect)
-
-        pygame.display.flip()
-
-        clock.tick(FPS)
-
-        continue
-
-    # Tela de vitória
-    if game_state == "victory":
-
-        screen.fill(BACKGROUND_COLOR)
-
-        victory_text = victory_font.render(
-            "VITORIA!",
-            True,
-            (100, 230, 140)
-        )
-
-        subtitle = message_font.render(
-            "Voce concluiu Arithvale!",
-            True,
-            (255, 255, 255)
-        )
-
-        victory_rect = victory_text.get_rect(
-            center=(WIDTH // 2, HEIGHT // 2 - 50)
-        )
-
-        subtitle_rect = subtitle.get_rect(
-            center=(WIDTH // 2, HEIGHT // 2 + 30)
-        )
-
-        screen.blit(victory_text, victory_rect)
-        screen.blit(subtitle, subtitle_rect)
-
-        pygame.display.flip()
-
-        clock.tick(FPS)
-
-        continue
-
-    # A partir daqui, o jogo está em andamento
-
-    # Recebe resultados das threads
-    for result in concurrency.get_results():
-
-        enemy_type = result["enemy_type"]
-
-        pending_enemy_spawns[enemy_type] = max(
-            0,
-            pending_enemy_spawns[enemy_type] - 1
-        )
-
-        spawn_x = result["x"]
-
-        # Evita criar inimigos muito próximos do jogador
-        if abs(spawn_x - player.rect.x) <= 250:
-            continue
-
-        if enemy_type == "terrestrial":
-
-            new_enemy = Enemy(
-                x=spawn_x,
-                y=620,
-                left_limit=spawn_x - 80,
-                right_limit=spawn_x + 100
-            )
-
-            level.enemies.append(new_enemy)
-
-        elif enemy_type == "flying":
-
-            new_enemy = FlyingEnemy(
-                x=spawn_x,
-                y=300,
-                left_limit=spawn_x - 120,
-                right_limit=spawn_x + 120
-            )
-
-            level.flying_enemies.append(new_enemy)
-
-        elif enemy_type == "underground":
-
-            new_enemy = UndergroundEnemy(
-                positions=[spawn_x]
-            )
-
-            level.underground_enemies.append(new_enemy)
-
-        print(
-            f"[MAIN] Novo inimigo {enemy_type} criado em x={spawn_x}"
-        )
-
-    # Solicita novos inimigos periodicamente
-    current_time = pygame.time.get_ticks()
-
-    if current_time - last_spawn_request >= spawn_interval:
-
-        available_types = []
-
-        for enemy_type in enemy_types:
-
-            if enemy_type == "terrestrial":
-                current_count = len(level.enemies)
-
-            elif enemy_type == "flying":
-                current_count = len(level.flying_enemies)
-
-            else:
-                current_count = len(level.underground_enemies)
-
-            total_count = (
-                current_count
-                + pending_enemy_spawns[enemy_type]
-            )
-
-            if total_count < enemy_limits[enemy_type]:
-                available_types.append(enemy_type)
-
-        if available_types:
-
-            for _ in range(len(enemy_types)):
-
-                selected_type = enemy_types[
-                    spawn_type_index % len(enemy_types)
-                ]
-
-                spawn_type_index += 1
-
-                if selected_type in available_types:
-
-                    concurrency.request_enemy_spawn(
-                        selected_type
-                    )
-
-                    pending_enemy_spawns[selected_type] += 1
-
-                    print(
-                        f"[MAIN] Solicitando inimigo: {selected_type}"
-                    )
-
-                    break
-
-        last_spawn_request = current_time
-
-    keys = pygame.key.get_pressed()
-
-    # Atualização fora da batalha
-    if not math_battle.active:
-
-        player.update(
-            keys,
-            jump_pressed,
-            level.platforms
-        )
-
-        level.update(player)
-
-        # Coleta de moedas
-        for coin in level.coins[:]:
-
-            if player.rect.colliderect(coin.rect):
-
-                stats.collect_coin()
-                level.coins.remove(coin)
-
-        # Coleta de munição
-        for pickup in level.ammo_pickups[:]:
-
-            if player.rect.colliderect(pickup.rect):
-
-                if stats.collect_ammo():
-                    level.ammo_pickups.remove(pickup)
-
-        # Coleta de escudos
-        for pickup in level.shield_pickups[:]:
-
-            if player.rect.colliderect(pickup.rect):
-
-                stats.activate_shield()
-                level.shield_pickups.remove(pickup)
-
-                print(
-                    "[MAIN] Escudo ativado por 10 segundos!"
+                pending_enemy_spawns[enemy_type] = max(
+                    0,
+                    pending_enemy_spawns[enemy_type] - 1
                 )
 
-        # Atualização dos projéteis
-        for projectile in projectiles[:]:
+                spawn_x = result["x"]
 
-            projectile.update()
+                if abs(spawn_x - player.rect.x) <= 250:
+                    continue
 
-            if projectile.is_outside_world():
+                if enemy_type == "terrestrial":
 
-                projectiles.remove(projectile)
-                continue
-
-            hit_enemy = False
-
-            # Inimigos terrestres
-            for enemy in level.enemies[:]:
-
-                if projectile.rect.colliderect(enemy.rect):
-
-                    level.enemies.remove(enemy)
-                    projectiles.remove(projectile)
-                    hit_enemy = True
-                    break
-
-            # Inimigos voadores
-            if not hit_enemy:
-
-                for enemy in level.flying_enemies[:]:
-
-                    if projectile.rect.colliderect(enemy.rect):
-
-                        level.flying_enemies.remove(enemy)
-                        projectiles.remove(projectile)
-                        hit_enemy = True
-                        break
-
-            # Inimigos subterrâneos
-            if not hit_enemy:
-
-                for enemy in level.underground_enemies[:]:
-
-                    if (
-                        not enemy.hidden
-                        and projectile.rect.colliderect(enemy.rect)
-                    ):
-
-                        level.underground_enemies.remove(enemy)
-                        projectiles.remove(projectile)
-                        hit_enemy = True
-                        break
-
-        # Colisão das pedras com o jogador
-        for underground_enemy in level.underground_enemies:
-
-            for rock in underground_enemy.rocks[:]:
-
-                if player.rect.colliderect(rock.rect):
-
-                    stats.take_damage()
-                    underground_enemy.rocks.remove(rock)
-
-                    print(
-                        "[MAIN] O jogador foi atingido por uma pedra!"
+                    new_enemy = Enemy(
+                        x=spawn_x,
+                        y=620,
+                        left_limit=spawn_x - 80,
+                        right_limit=spawn_x + 100
                     )
 
-        # Colisão com inimigos
-        player_touching_enemy = False
+                    level.enemies.append(new_enemy)
 
-        if not stats.has_shield():
+                elif enemy_type == "flying":
 
-            all_enemies = (
-                level.enemies + level.flying_enemies
+                    new_enemy = FlyingEnemy(
+                        x=spawn_x,
+                        y=300,
+                        left_limit=spawn_x - 120,
+                        right_limit=spawn_x + 120
+                    )
+
+                    level.flying_enemies.append(new_enemy)
+
+                elif enemy_type == "underground":
+
+                    new_enemy = UndergroundEnemy(
+                        positions=[spawn_x]
+                    )
+
+                    level.underground_enemies.append(new_enemy)
+
+            # Solicita novos inimigos
+            current_time = pygame.time.get_ticks()
+
+            if current_time - last_spawn_request >= spawn_interval:
+
+                available_types = []
+
+                for enemy_type in enemy_types:
+
+                    if enemy_type == "terrestrial":
+                        current_count = len(level.enemies)
+
+                    elif enemy_type == "flying":
+                        current_count = len(level.flying_enemies)
+
+                    else:
+                        current_count = len(level.underground_enemies)
+
+                    total_count = (
+                        current_count
+                        + pending_enemy_spawns[enemy_type]
+                    )
+
+                    if total_count < enemy_limits[enemy_type]:
+                        available_types.append(enemy_type)
+
+                if available_types:
+
+                    for _ in range(len(enemy_types)):
+
+                        selected_type = enemy_types[
+                            spawn_type_index % len(enemy_types)
+                        ]
+
+                        spawn_type_index += 1
+
+                        if selected_type in available_types:
+
+                            concurrency.request_enemy_spawn(
+                                selected_type
+                            )
+
+                            pending_enemy_spawns[selected_type] += 1
+
+                            break
+
+                last_spawn_request = current_time
+
+            keys = pygame.key.get_pressed()
+
+            # Atualização fora da batalha
+            if not math_battle.active:
+
+                player.update(
+                    keys,
+                    jump_pressed,
+                    level.platforms
+                )
+
+                level.update(player)
+
+                # Moedas
+                for coin in level.coins[:]:
+
+                    if player.rect.colliderect(coin.rect):
+
+                        stats.collect_coin()
+                        level.coins.remove(coin)
+
+                # Munição
+                for pickup in level.ammo_pickups[:]:
+
+                    if player.rect.colliderect(pickup.rect):
+
+                        if stats.collect_ammo():
+                            level.ammo_pickups.remove(pickup)
+
+                # Escudos
+                for pickup in level.shield_pickups[:]:
+
+                    if player.rect.colliderect(pickup.rect):
+
+                        stats.activate_shield()
+                        level.shield_pickups.remove(pickup)
+
+                # Projéteis
+                for projectile in projectiles[:]:
+
+                    projectile.update()
+
+                    if projectile.is_outside_world():
+
+                        projectiles.remove(projectile)
+                        continue
+
+                    hit_enemy = False
+
+                    for enemy in level.enemies[:]:
+
+                        if projectile.rect.colliderect(enemy.rect):
+
+                            level.enemies.remove(enemy)
+                            projectiles.remove(projectile)
+                            hit_enemy = True
+                            break
+
+                    if not hit_enemy:
+
+                        for enemy in level.flying_enemies[:]:
+
+                            if projectile.rect.colliderect(enemy.rect):
+
+                                level.flying_enemies.remove(enemy)
+                                projectiles.remove(projectile)
+                                hit_enemy = True
+                                break
+
+                    if not hit_enemy:
+
+                        for enemy in level.underground_enemies[:]:
+
+                            if (
+                                not enemy.hidden
+                                and projectile.rect.colliderect(enemy.rect)
+                            ):
+
+                                level.underground_enemies.remove(enemy)
+                                projectiles.remove(projectile)
+                                hit_enemy = True
+                                break
+
+                # Pedras
+                for underground_enemy in level.underground_enemies:
+
+                    for rock in underground_enemy.rocks[:]:
+
+                        if player.rect.colliderect(rock.rect):
+
+                            stats.take_damage()
+                            underground_enemy.rocks.remove(rock)
+
+                # Contato com inimigos
+                player_touching_enemy = False
+
+                if not stats.has_shield():
+
+                    all_enemies = (
+                        level.enemies + level.flying_enemies
+                    )
+
+                    for enemy in level.underground_enemies:
+
+                        if not enemy.hidden:
+                            all_enemies.append(enemy)
+
+                    for enemy in all_enemies:
+
+                        if player.rect.colliderect(enemy.rect):
+
+                            player_touching_enemy = True
+
+                            if not collision_detected:
+                                math_battle.start(enemy)
+
+                            break
+
+                collision_detected = player_touching_enemy
+
+            # Câmera
+            camera.update(player)
+
+            # Desenho da fase
+            screen.fill(BACKGROUND_COLOR)
+
+            level.draw(
+                screen,
+                camera.offset,
+                player
             )
 
-            for enemy in level.underground_enemies:
+            for projectile in projectiles:
+                projectile.draw(screen, camera.offset)
 
-                if not enemy.hidden:
-                    all_enemies.append(enemy)
+            player.draw(screen, camera.offset)
 
-            for enemy in all_enemies:
+            hud.draw(screen, stats)
 
-                if player.rect.colliderect(enemy.rect):
+            math_battle.draw(screen, stats)
 
-                    player_touching_enemy = True
+            # Identificação do fragmento
+            stage_text = stage_font.render(
+                f"FRAGMENTO {current_stage}/3",
+                True,
+                (220, 200, 255)
+            )
 
-                    if not collision_detected:
-                        math_battle.start(enemy)
-
-                    break
-
-        collision_detected = player_touching_enemy
-
-    # Câmera
-    camera.update(player)
-
-    # Desenho
-    screen.fill(BACKGROUND_COLOR)
-
-    level.draw(
-        screen,
-        camera.offset,
-        player
-    )
-
-    for projectile in projectiles:
-        projectile.draw(screen, camera.offset)
-
-    player.draw(screen, camera.offset)
-
-    hud.draw(screen, stats)
-
-    math_battle.draw(screen, stats)
-
-    # Identificação da fase
-    stage_text = stage_font.render(
-        f"FASE {current_stage}/3",
-        True,
-        (255, 255, 255)
-    )
-
-    screen.blit(
-        stage_text,
-        (WIDTH - 180, 25)
-    )
+            screen.blit(
+                stage_text,
+                (WIDTH - 220, 25)
+            )
 
     pygame.display.flip()
 
