@@ -12,6 +12,8 @@ from settings import (
 from entities.player import Player
 from levels.level import Level
 from systems.camera import Camera
+from systems.player_stats import PlayerStats
+from systems.hud import HUD
 
 
 # Inicialização do Pygame
@@ -29,6 +31,8 @@ clock = pygame.time.Clock()
 # Criação dos sistemas
 level = Level()
 camera = Camera()
+stats = PlayerStats()
+hud = HUD()
 
 # Criação do jogador
 player = Player(100, 600)
@@ -64,6 +68,13 @@ while running:
         level.platforms
     )
 
+    # Verifica colisões com moedas
+    for coin in level.coins[:]:
+
+        if player.rect.colliderect(coin.rect):
+            stats.collect_coin()
+            level.coins.remove(coin)
+
     # Atualização da câmera
     camera.update(player)
 
@@ -74,6 +85,9 @@ while running:
 
     # Desenho do jogador
     player.draw(screen, camera.offset)
+
+    # Desenho da interface
+    hud.draw(screen, stats)
 
     # Atualização da tela
     pygame.display.flip()

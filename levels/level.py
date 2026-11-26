@@ -6,6 +6,8 @@ from settings import (
     PLATFORM_COLOR
 )
 
+from entities.coin import Coin
+
 
 class Level:
     def __init__(self):
@@ -30,11 +32,36 @@ class Level:
             pygame.Rect(2250, 450, 220, 20),
         ]
 
+        # Moedas espalhadas pelo cenário
+        self.coins = [
+
+            # Primeira região
+            Coin(150, 620),
+            Coin(330, 510),
+            Coin(410, 510),
+            Coin(650, 410),
+            Coin(730, 410),
+            Coin(1000, 510),
+            Coin(1080, 510),
+
+            # Segunda região
+            Coin(1400, 480),
+            Coin(1480, 480),
+            Coin(1700, 380),
+            Coin(1780, 380),
+            Coin(2000, 480),
+            Coin(2080, 480),
+
+            # Terceira região
+            Coin(2300, 410),
+            Coin(2380, 410),
+        ]
+
     def draw(self, screen, camera_offset):
 
+        # Desenha as plataformas
         for platform in self.platforms:
 
-            # Aplica o deslocamento da câmera
             screen_rect = platform.move(-camera_offset, 0)
 
             pygame.draw.rect(
@@ -42,3 +69,7 @@ class Level:
                 PLATFORM_COLOR,
                 screen_rect
             )
+
+        # Desenha as moedas
+        for coin in self.coins:
+            coin.draw(screen, camera_offset)
