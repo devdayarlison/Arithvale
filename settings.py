@@ -1,0 +1,20 @@
+
+# Configurações da janela
+WIDTH = 1280
+HEIGHT = 720
+FPS = 60
+
+# Configurações do jogador
+PLAYER_WIDTH = 40
+PLAYER_HEIGHT = 60
+PLAYER_SPEED = 5
+
+# Física
+GRAVITY = 0.7
+JUMP_FORCE = -15
+MAX_FALL_SPEED = 15
+
+# Cores
+BACKGROUND_COLOR = (25, 25, 35)
+PLAYER_COLOR = (70, 160, 255)
+PLATFORM_COLOR = (100, 100, 110)
