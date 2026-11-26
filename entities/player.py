@@ -14,7 +14,9 @@ from settings import (
 
 
 class Player:
+
     def __init__(self, x, y):
+
         self.rect = pygame.Rect(
             x,
             y,
@@ -30,6 +32,11 @@ class Player:
         # Buffer de pulo
         self.jump_buffer = 0
         self.jump_buffer_duration = 10
+
+        # Direção do personagem
+        # 1 = direita
+        # -1 = esquerda
+        self.direction = 1
 
     def update(self, keys, jump_pressed, platforms):
 
@@ -49,13 +56,23 @@ class Player:
         if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
             dx += self.speed
 
+        # Atualiza a direção do personagem
+        if dx > 0:
+            self.direction = 1
+
+        elif dx < 0:
+            self.direction = -1
+
         self.rect.x += dx
 
-        # Colisão horizontal com plataformas
+        # Colisão horizontal
         for platform in platforms:
+
             if self.rect.colliderect(platform):
+
                 if dx > 0:
                     self.rect.right = platform.left
+
                 elif dx < 0:
                     self.rect.left = platform.right
 
@@ -77,8 +94,9 @@ class Player:
 
         self.on_ground = False
 
-        # Colisão vertical com plataformas
+        # Colisão vertical
         for platform in platforms:
+
             if self.rect.colliderect(platform):
 
                 if self.velocity_y > 0:
@@ -90,15 +108,15 @@ class Player:
                     self.rect.top = platform.bottom
                     self.velocity_y = 0
 
-        # Executa o pulo quando estiver no chão
+        # Executa o pulo
         if self.jump_buffer > 0 and self.on_ground:
+
             self.velocity_y = JUMP_FORCE
             self.on_ground = False
             self.jump_buffer = 0
 
     def draw(self, screen, camera_offset):
 
-        # Converte a posição do mundo para a posição da tela
         screen_rect = self.rect.move(-camera_offset, 0)
 
         pygame.draw.rect(

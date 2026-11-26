@@ -10,6 +10,7 @@ from settings import (
 )
 
 from entities.player import Player
+from entities.projectile import Projectile
 from levels.level import Level
 from systems.camera import Camera
 from systems.player_stats import PlayerStats
@@ -18,7 +19,6 @@ from systems.math_battle import MathBattle
 
 
 def reset_game():
-    """Recria os elementos principais do jogo."""
 
     new_level = Level()
     new_player = Player(100, 600)
@@ -30,7 +30,6 @@ def reset_game():
 # Inicialização do Pygame
 pygame.init()
 
-# Configuração da janela
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 
 pygame.display.set_caption(
@@ -39,43 +38,44 @@ pygame.display.set_caption(
 
 clock = pygame.time.Clock()
 
-# Criação dos sistemas
+# Sistemas
 level = Level()
 camera = Camera()
 stats = PlayerStats()
 hud = HUD()
 math_battle = MathBattle()
 
-# Criação do jogador
+# Jogador
 player = Player(100, 600)
 
-# Controle de colisão
+# Lista de projéteis
+projectiles = []
+
 collision_detected = False
 
-# Loop principal
 running = True
 
 while running:
 
     jump_pressed = False
 
-    # Controle de eventos
+    # Eventos
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
             running = False
 
-        # Eventos da batalha matemática
         if math_battle.active:
+
             math_battle.handle_event(
                 event,
                 stats,
                 level
             )
 
-        # Eventos normais do jogo
         elif event.type == pygame.KEYDOWN:
 
+            # Pulo
             if event.key in (
                 pygame.K_SPACE,
                 pygame.K_w,
@@ -83,7 +83,27 @@ while running:
             ):
                 jump_pressed = True
 
-    # Verifica se o jogador perdeu todas as vidas
+            # Disparo
+            if event.key == pygame.K_f:
+
+                if stats.use_ammo():
+
+                    if player.direction == 1:
+                        projectile_x = player.rect.right
+                    else:
+                        projectile_x = player.rect.left - 18
+
+                    projectile_y = player.rect.centery - 4
+
+                    projectiles.append(
+                        Projectile(
+                            projectile_x,
+                            projectile_y,
+                            player.direction
+                        )
+                    )
+
+    # Derrota
     if stats.is_dead():
 
         level, player, stats = reset_game()
@@ -91,32 +111,58 @@ while running:
         camera = Camera()
         math_battle = MathBattle()
 
+        projectiles = []
         collision_detected = False
 
-    # Captura as teclas pressionadas
     keys = pygame.key.get_pressed()
 
-    # Atualiza o jogo somente quando não existe batalha
+    # Atualização fora da batalha
     if not math_battle.active:
 
-        # Atualização do jogador
         player.update(
             keys,
             jump_pressed,
             level.platforms
         )
 
-        # Atualização dos inimigos
         level.update()
 
-        # Verifica colisões com moedas
+        # Moedas
         for coin in level.coins[:]:
 
             if player.rect.colliderect(coin.rect):
+
                 stats.collect_coin()
                 level.coins.remove(coin)
 
-        # Verifica colisões com inimigos
+        # Munição
+        for pickup in level.ammo_pickups[:]:
+
+            if player.rect.colliderect(pickup.rect):
+
+                if stats.collect_ammo():
+                    level.ammo_pickups.remove(pickup)
+
+        # Atualiza projéteis
+        for projectile in projectiles[:]:
+
+            projectile.update()
+
+            if projectile.is_outside_world():
+
+                projectiles.remove(projectile)
+                continue
+
+            # Colisão do projétil com inimigos
+            for enemy in level.enemies[:]:
+
+                if projectile.rect.colliderect(enemy.rect):
+
+                    level.enemies.remove(enemy)
+                    projectiles.remove(projectile)
+                    break
+
+        # Colisão do jogador com inimigos
         player_touching_enemy = False
 
         for enemy in level.enemies:
@@ -125,7 +171,6 @@ while running:
 
                 player_touching_enemy = True
 
-                # Inicia a batalha somente uma vez
                 if not collision_detected:
 
                     math_battle.start(enemy)
@@ -134,30 +179,28 @@ while running:
 
         collision_detected = player_touching_enemy
 
-    # Atualização da câmera
+    # Câmera
     camera.update(player)
 
-    # Desenho do cenário
+    # Desenho
     screen.fill(BACKGROUND_COLOR)
 
     level.draw(screen, camera.offset)
 
-    # Desenho do jogador
+    # Projéteis
+    for projectile in projectiles:
+        projectile.draw(screen, camera.offset)
+
     player.draw(screen, camera.offset)
 
-    # Desenho da interface
     hud.draw(screen, stats)
 
-    # Desenho da batalha por cima do jogo
     math_battle.draw(screen, stats)
 
-    # Atualização da tela
     pygame.display.flip()
 
-    # Controle de FPS
     clock.tick(FPS)
 
 
-# Encerramento
 pygame.quit()
 sys.exit()

@@ -8,35 +8,32 @@ from settings import (
 
 from entities.coin import Coin
 from entities.enemy import Enemy
+from entities.ammo_pickup import AmmoPickup
 
 
 class Level:
+
     def __init__(self):
 
-        # Plataformas do cenário
+        # Plataformas
         self.platforms = [
 
-            # Chão principal
             pygame.Rect(0, 660, WORLD_WIDTH, 60),
 
-            # Primeira região
             pygame.Rect(280, 550, 220, 20),
             pygame.Rect(600, 450, 220, 20),
             pygame.Rect(930, 550, 220, 20),
 
-            # Segunda região
             pygame.Rect(1350, 520, 220, 20),
             pygame.Rect(1650, 420, 220, 20),
             pygame.Rect(1950, 520, 220, 20),
 
-            # Terceira região
             pygame.Rect(2250, 450, 220, 20),
         ]
 
-        # Moedas espalhadas pelo cenário
+        # Moedas
         self.coins = [
 
-            # Primeira região
             Coin(150, 620),
             Coin(330, 510),
             Coin(410, 510),
@@ -45,7 +42,6 @@ class Level:
             Coin(1000, 510),
             Coin(1080, 510),
 
-            # Segunda região
             Coin(1400, 480),
             Coin(1480, 480),
             Coin(1700, 380),
@@ -53,7 +49,6 @@ class Level:
             Coin(2000, 480),
             Coin(2080, 480),
 
-            # Terceira região
             Coin(2300, 410),
             Coin(2380, 410),
         ]
@@ -70,15 +65,25 @@ class Level:
 
         ]
 
+        # Caixas de munição
+        self.ammo_pickups = [
+
+            AmmoPickup(180, 620),
+            AmmoPickup(850, 620),
+            AmmoPickup(1250, 620),
+            AmmoPickup(1600, 620),
+            AmmoPickup(2100, 620),
+
+        ]
+
     def update(self):
 
-        # Atualiza os inimigos
         for enemy in self.enemies:
             enemy.update()
 
     def draw(self, screen, camera_offset):
 
-        # Desenha as plataformas
+        # Plataformas
         for platform in self.platforms:
 
             screen_rect = platform.move(-camera_offset, 0)
@@ -89,10 +94,14 @@ class Level:
                 screen_rect
             )
 
-        # Desenha as moedas
+        # Moedas
         for coin in self.coins:
             coin.draw(screen, camera_offset)
 
-        # Desenha os inimigos
+        # Caixas de munição
+        for pickup in self.ammo_pickups:
+            pickup.draw(screen, camera_offset)
+
+        # Inimigos
         for enemy in self.enemies:
             enemy.draw(screen, camera_offset)
