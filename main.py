@@ -24,9 +24,10 @@ from systems.math_battle import MathBattle
 from systems.concurrency_manager import ConcurrencyManager
 
 
+# Reinicia todos os elementos do jogo
 def reset_game():
 
-    new_level = Level()
+    new_level = Level(1)
     new_player = Player(100, 600)
     new_stats = PlayerStats()
 
@@ -45,7 +46,9 @@ clock = pygame.time.Clock()
 
 
 # Sistemas
-level = Level()
+current_stage = 1
+
+level = Level(current_stage)
 camera = Camera()
 stats = PlayerStats()
 hud = HUD()
@@ -55,7 +58,6 @@ math_battle = MathBattle()
 # Sistema de concorrência
 concurrency = ConcurrencyManager()
 
-# Quantidade de solicitações pendentes por tipo
 pending_enemy_spawns = {
     "terrestrial": 0,
     "flying": 0,
@@ -65,14 +67,12 @@ pending_enemy_spawns = {
 last_spawn_request = pygame.time.get_ticks()
 spawn_interval = 10000
 
-# Limite máximo de inimigos por categoria
 enemy_limits = {
     "terrestrial": 3,
     "flying": 2,
     "underground": 1
 }
 
-# Ordem de solicitação dos tipos de inimigos
 enemy_types = [
     "terrestrial",
     "flying",
@@ -85,11 +85,29 @@ spawn_type_index = 0
 # Jogador
 player = Player(100, 600)
 
-
 # Projéteis
 projectiles = []
 
 collision_detected = False
+
+
+# Estados do jogo:
+# playing = jogo em andamento
+# death = tela de derrota
+# victory = tela de vitória
+game_state = "playing"
+
+# Controle da tela de morte
+death_start_time = 0
+death_duration = 3000
+
+
+# Fontes
+victory_font = pygame.font.Font(None, 90)
+death_font = pygame.font.Font(None, 90)
+message_font = pygame.font.Font(None, 42)
+stage_font = pygame.font.Font(None, 36)
+
 
 running = True
 
@@ -103,6 +121,11 @@ while running:
 
         if event.type == pygame.QUIT:
             running = False
+            continue
+
+        # Na tela de vitória ou derrota, ignora comandos do jogo
+        if game_state != "playing":
+            continue
 
         if math_battle.active:
 
@@ -142,22 +165,170 @@ while running:
                         )
                     )
 
-    # Derrota
-    if stats.is_dead():
+            # Ativar Marco
+            if (
+                event.key == pygame.K_e
+                and level.can_activate_marker(player)
+            ):
 
-        level, player, stats = reset_game()
+                if current_stage < 3:
 
-        camera = Camera()
-        math_battle = MathBattle()
+                    current_stage += 1
 
-        projectiles = []
-        collision_detected = False
+                    level = Level(current_stage)
 
-        pending_enemy_spawns = {
-            "terrestrial": 0,
-            "flying": 0,
-            "underground": 0
-        }
+                    player = Player(100, 600)
+
+                    camera = Camera()
+
+                    math_battle = MathBattle()
+
+                    projectiles = []
+
+                    collision_detected = False
+
+                    pending_enemy_spawns = {
+                        "terrestrial": 0,
+                        "flying": 0,
+                        "underground": 0
+                    }
+
+                    last_spawn_request = pygame.time.get_ticks()
+
+                    print(
+                        f"[MAIN] Avançou para a fase {current_stage}"
+                    )
+
+                else:
+
+                    game_state = "victory"
+
+                    print(
+                        "[MAIN] Arithvale concluído!"
+                    )
+
+    # Verifica se o jogador perdeu todas as vidas
+    if game_state == "playing" and stats.is_dead():
+
+        game_state = "death"
+
+        death_start_time = pygame.time.get_ticks()
+
+        print(
+            "[MAIN] Todas as vidas foram perdidas."
+        )
+
+    # Tela de derrota
+    if game_state == "death":
+
+        current_time = pygame.time.get_ticks()
+
+        # Aguarda 3 segundos antes de reiniciar
+        if current_time - death_start_time >= death_duration:
+
+            level, player, stats = reset_game()
+
+            current_stage = 1
+
+            camera = Camera()
+            math_battle = MathBattle()
+
+            projectiles = []
+
+            collision_detected = False
+
+            pending_enemy_spawns = {
+                "terrestrial": 0,
+                "flying": 0,
+                "underground": 0
+            }
+
+            last_spawn_request = pygame.time.get_ticks()
+
+            game_state = "playing"
+
+            print(
+                "[MAIN] Reiniciando o jogo desde a fase 1."
+            )
+
+        # Desenha a tela de derrota
+        screen.fill((35, 15, 20))
+
+        death_text = death_font.render(
+            "VOCE MORREU!",
+            True,
+            (230, 65, 65)
+        )
+
+        subtitle = message_font.render(
+            "Todas as suas vidas foram perdidas.",
+            True,
+            (255, 255, 255)
+        )
+
+        restart_text = message_font.render(
+            "Preparando um novo inicio...",
+            True,
+            (200, 200, 200)
+        )
+
+        death_rect = death_text.get_rect(
+            center=(WIDTH // 2, HEIGHT // 2 - 80)
+        )
+
+        subtitle_rect = subtitle.get_rect(
+            center=(WIDTH // 2, HEIGHT // 2)
+        )
+
+        restart_rect = restart_text.get_rect(
+            center=(WIDTH // 2, HEIGHT // 2 + 65)
+        )
+
+        screen.blit(death_text, death_rect)
+        screen.blit(subtitle, subtitle_rect)
+        screen.blit(restart_text, restart_rect)
+
+        pygame.display.flip()
+
+        clock.tick(FPS)
+
+        continue
+
+    # Tela de vitória
+    if game_state == "victory":
+
+        screen.fill(BACKGROUND_COLOR)
+
+        victory_text = victory_font.render(
+            "VITORIA!",
+            True,
+            (100, 230, 140)
+        )
+
+        subtitle = message_font.render(
+            "Voce concluiu Arithvale!",
+            True,
+            (255, 255, 255)
+        )
+
+        victory_rect = victory_text.get_rect(
+            center=(WIDTH // 2, HEIGHT // 2 - 50)
+        )
+
+        subtitle_rect = subtitle.get_rect(
+            center=(WIDTH // 2, HEIGHT // 2 + 30)
+        )
+
+        screen.blit(victory_text, victory_rect)
+        screen.blit(subtitle, subtitle_rect)
+
+        pygame.display.flip()
+
+        clock.tick(FPS)
+
+        continue
+
+    # A partir daqui, o jogo está em andamento
 
     # Recebe resultados das threads
     for result in concurrency.get_results():
@@ -214,7 +385,6 @@ while running:
 
     if current_time - last_spawn_request >= spawn_interval:
 
-        # Verifica quais categorias ainda podem receber inimigos
         available_types = []
 
         for enemy_type in enemy_types:
@@ -236,7 +406,6 @@ while running:
             if total_count < enemy_limits[enemy_type]:
                 available_types.append(enemy_type)
 
-        # Escolhe uma categoria disponível
         if available_types:
 
             for _ in range(len(enemy_types)):
@@ -370,14 +539,12 @@ while running:
         # Colisão com inimigos
         player_touching_enemy = False
 
-        # O escudo impede batalhas por contato
         if not stats.has_shield():
 
             all_enemies = (
                 level.enemies + level.flying_enemies
             )
 
-            # Apenas inimigos subterrâneos visíveis
             for enemy in level.underground_enemies:
 
                 if not enemy.hidden:
@@ -402,7 +569,11 @@ while running:
     # Desenho
     screen.fill(BACKGROUND_COLOR)
 
-    level.draw(screen, camera.offset)
+    level.draw(
+        screen,
+        camera.offset,
+        player
+    )
 
     for projectile in projectiles:
         projectile.draw(screen, camera.offset)
@@ -412,6 +583,18 @@ while running:
     hud.draw(screen, stats)
 
     math_battle.draw(screen, stats)
+
+    # Identificação da fase
+    stage_text = stage_font.render(
+        f"FASE {current_stage}/3",
+        True,
+        (255, 255, 255)
+    )
+
+    screen.blit(
+        stage_text,
+        (WIDTH - 180, 25)
+    )
 
     pygame.display.flip()
 
