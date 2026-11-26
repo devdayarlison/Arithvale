@@ -16,6 +16,15 @@ from systems.player_stats import PlayerStats
 from systems.hud import HUD
 
 
+def reset_game():
+    """Recria os elementos principais do jogo."""
+    new_level = Level()
+    new_player = Player(100, 600)
+    new_stats = PlayerStats()
+
+    return new_level, new_player, new_stats
+
+
 # Inicialização do Pygame
 pygame.init()
 
@@ -51,12 +60,25 @@ while running:
             running = False
 
         if event.type == pygame.KEYDOWN:
+
+            # Comandos de pulo
             if event.key in (
                 pygame.K_SPACE,
                 pygame.K_w,
                 pygame.K_UP
             ):
                 jump_pressed = True
+
+            # TESTE: tecla K causa 1 ponto de dano
+            if event.key == pygame.K_k:
+                stats.take_damage()
+
+    # Verifica se o jogador perdeu todas as vidas
+    if stats.is_dead():
+
+        level, player, stats = reset_game()
+
+        camera = Camera()
 
     # Captura das teclas pressionadas
     keys = pygame.key.get_pressed()
