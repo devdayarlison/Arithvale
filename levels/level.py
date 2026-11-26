@@ -11,6 +11,7 @@ from entities.enemy import Enemy
 from entities.flying_enemy import FlyingEnemy
 from entities.underground_enemy import UndergroundEnemy
 from entities.ammo_pickup import AmmoPickup
+from entities.shield_pickup import ShieldPickup
 
 
 class Level:
@@ -68,7 +69,7 @@ class Level:
             )
         ]
 
-        # Inimigo subterrâneo
+        # Inimigos subterrâneos
         self.underground_enemies = [
             UndergroundEnemy(
                 positions=[
@@ -91,6 +92,12 @@ class Level:
             AmmoPickup(2100, 620),
         ]
 
+        # Escudos
+        self.shield_pickups = [
+            ShieldPickup(1050, 620),
+            ShieldPickup(1900, 480),
+        ]
+
     def update(self, player):
 
         for enemy in self.enemies:
@@ -104,25 +111,36 @@ class Level:
 
     def draw(self, screen, camera_offset):
 
+        # Plataformas
         for platform in self.platforms:
             screen_rect = platform.move(-camera_offset, 0)
+
             pygame.draw.rect(
                 screen,
                 PLATFORM_COLOR,
                 screen_rect
             )
 
+        # Moedas
         for coin in self.coins:
             coin.draw(screen, camera_offset)
 
+        # Munição
         for pickup in self.ammo_pickups:
             pickup.draw(screen, camera_offset)
 
+        # Escudos
+        for pickup in self.shield_pickups:
+            pickup.draw(screen, camera_offset)
+
+        # Inimigos terrestres
         for enemy in self.enemies:
             enemy.draw(screen, camera_offset)
 
+        # Inimigos voadores
         for enemy in self.flying_enemies:
             enemy.draw(screen, camera_offset)
 
+        # Inimigos subterrâneos
         for enemy in self.underground_enemies:
             enemy.draw(screen, camera_offset)

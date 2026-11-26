@@ -24,7 +24,7 @@ class HUD:
             (255, 220, 70)
         )
 
-        # Munições
+        # Munição
         ammo_text = self.font.render(
             f"MUNICAO: {stats.ammo}/{stats.max_ammo}",
             True,
@@ -34,3 +34,16 @@ class HUD:
         screen.blit(lives_text, (25, 20))
         screen.blit(coins_text, (25, 60))
         screen.blit(ammo_text, (25, 100))
+
+        # Estado do escudo
+        if stats.has_shield():
+
+            remaining = stats.shield_time_remaining()
+
+            shield_text = self.font.render(
+                f"ESCUDO: {remaining}s",
+                True,
+                (80, 180, 255)
+            )
+
+            screen.blit(shield_text, (25, 140))
