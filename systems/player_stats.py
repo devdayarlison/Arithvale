@@ -18,7 +18,7 @@ class PlayerStats:
         self.ammo_per_pickup = 3
 
         # Sistema de escudo
-        self.shield_duration = 10000  # 10 segundos em milissegundos
+        self.shield_duration = 10000
         self.shield_active = False
         self.shield_end_time = 0
 
@@ -53,7 +53,6 @@ class PlayerStats:
 
         return False
 
-    # Ativa o escudo
     def activate_shield(self):
 
         self.shield_active = True
@@ -62,7 +61,6 @@ class PlayerStats:
             pygame.time.get_ticks() + self.shield_duration
         )
 
-    # Verifica se o escudo ainda está ativo
     def has_shield(self):
 
         if not self.shield_active:
@@ -75,7 +73,6 @@ class PlayerStats:
 
         return True
 
-    # Retorna o tempo restante do escudo em segundos
     def shield_time_remaining(self):
 
         if not self.has_shield():
@@ -87,10 +84,10 @@ class PlayerStats:
 
         return max(0, (remaining + 999) // 1000)
 
-    def take_damage(self, amount=1):
+    def take_damage(self, amount=1, ignore_shield=False):
 
-        # O escudo impede danos comuns
-        if self.has_shield():
+        # Permite que determinados danos ignorem o escudo
+        if not ignore_shield and self.has_shield():
             return
 
         self.lives -= amount

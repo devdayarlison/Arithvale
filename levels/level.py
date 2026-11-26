@@ -12,11 +12,14 @@ from entities.flying_enemy import FlyingEnemy
 from entities.underground_enemy import UndergroundEnemy
 from entities.ammo_pickup import AmmoPickup
 from entities.shield_pickup import ShieldPickup
+from entities.arithvale_marker import ArithvaleMarker
 
 
 class Level:
 
-    def __init__(self):
+    def __init__(self, stage_number=1):
+
+        self.stage_number = stage_number
 
         # Plataformas
         self.platforms = [
@@ -98,6 +101,13 @@ class Level:
             ShieldPickup(1900, 480),
         ]
 
+        # Marco de conclusão da fase
+        self.marker = ArithvaleMarker(
+            x=WORLD_WIDTH - 120,
+            y=570,
+            stage_number=self.stage_number
+        )
+
     def update(self, player):
 
         for enemy in self.enemies:
@@ -109,10 +119,15 @@ class Level:
         for enemy in self.underground_enemies:
             enemy.update(player)
 
-    def draw(self, screen, camera_offset):
+    def can_activate_marker(self, player):
+
+        return self.marker.is_player_near(player)
+
+    def draw(self, screen, camera_offset, player):
 
         # Plataformas
         for platform in self.platforms:
+
             screen_rect = platform.move(-camera_offset, 0)
 
             pygame.draw.rect(
@@ -144,3 +159,10 @@ class Level:
         # Inimigos subterrâneos
         for enemy in self.underground_enemies:
             enemy.draw(screen, camera_offset)
+
+        # Marco de Arithvale
+        self.marker.draw(
+            screen,
+            camera_offset,
+            player
+        )
