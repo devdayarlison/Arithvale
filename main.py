@@ -11,8 +11,12 @@ from settings import (
 
 from entities.player import Player
 from entities.enemy import Enemy
+from entities.flying_enemy import FlyingEnemy
+from entities.underground_enemy import UndergroundEnemy
 from entities.projectile import Projectile
+
 from levels.level import Level
+
 from systems.camera import Camera
 from systems.player_stats import PlayerStats
 from systems.hud import HUD
@@ -39,6 +43,7 @@ pygame.display.set_caption(
 
 clock = pygame.time.Clock()
 
+
 # Sistemas
 level = Level()
 camera = Camera()
@@ -46,22 +51,48 @@ stats = PlayerStats()
 hud = HUD()
 math_battle = MathBattle()
 
-# Concorrência
+
+# Sistema de concorrência
 concurrency = ConcurrencyManager()
 
-pending_enemy_spawns = 0
+# Quantidade de solicitações pendentes por tipo
+pending_enemy_spawns = {
+    "terrestrial": 0,
+    "flying": 0,
+    "underground": 0
+}
+
 last_spawn_request = pygame.time.get_ticks()
 spawn_interval = 10000
+
+# Limite máximo de inimigos por categoria
+enemy_limits = {
+    "terrestrial": 3,
+    "flying": 2,
+    "underground": 1
+}
+
+# Ordem de solicitação dos tipos de inimigos
+enemy_types = [
+    "terrestrial",
+    "flying",
+    "underground"
+]
+
+spawn_type_index = 0
+
 
 # Jogador
 player = Player(100, 600)
 
-# Projéteis do jogador
+
+# Projéteis
 projectiles = []
 
 collision_detected = False
 
 running = True
+
 
 while running:
 
@@ -122,47 +153,113 @@ while running:
         projectiles = []
         collision_detected = False
 
+        pending_enemy_spawns = {
+            "terrestrial": 0,
+            "flying": 0,
+            "underground": 0
+        }
+
     # Recebe resultados das threads
     for result in concurrency.get_results():
 
-        pending_enemy_spawns = max(
+        enemy_type = result["enemy_type"]
+
+        pending_enemy_spawns[enemy_type] = max(
             0,
-            pending_enemy_spawns - 1
+            pending_enemy_spawns[enemy_type] - 1
         )
 
-        if result["type"] == "spawn_enemy":
+        spawn_x = result["x"]
 
-            spawn_x = result["x"]
+        # Evita criar inimigos muito próximos do jogador
+        if abs(spawn_x - player.rect.x) <= 250:
+            continue
 
-            if abs(spawn_x - player.rect.x) > 250:
+        if enemy_type == "terrestrial":
 
-                new_enemy = Enemy(
-                    x=spawn_x,
-                    y=620,
-                    left_limit=spawn_x - 80,
-                    right_limit=spawn_x + 100
-                )
+            new_enemy = Enemy(
+                x=spawn_x,
+                y=620,
+                left_limit=spawn_x - 80,
+                right_limit=spawn_x + 100
+            )
 
-                level.enemies.append(new_enemy)
+            level.enemies.append(new_enemy)
 
-                print(
-                    f"[MAIN] Novo inimigo criado em x={spawn_x}"
-                )
+        elif enemy_type == "flying":
 
-    # Solicita novos inimigos terrestres
+            new_enemy = FlyingEnemy(
+                x=spawn_x,
+                y=300,
+                left_limit=spawn_x - 120,
+                right_limit=spawn_x + 120
+            )
+
+            level.flying_enemies.append(new_enemy)
+
+        elif enemy_type == "underground":
+
+            new_enemy = UndergroundEnemy(
+                positions=[spawn_x]
+            )
+
+            level.underground_enemies.append(new_enemy)
+
+        print(
+            f"[MAIN] Novo inimigo {enemy_type} criado em x={spawn_x}"
+        )
+
+    # Solicita novos inimigos periodicamente
     current_time = pygame.time.get_ticks()
 
     if current_time - last_spawn_request >= spawn_interval:
 
-        if (
-            len(level.enemies) + pending_enemy_spawns < 3
-            and not stats.is_dead()
-        ):
+        # Verifica quais categorias ainda podem receber inimigos
+        available_types = []
 
-            concurrency.request_enemy_spawn()
-            pending_enemy_spawns += 1
+        for enemy_type in enemy_types:
 
-            print("[MAIN] Solicitando geração de inimigo...")
+            if enemy_type == "terrestrial":
+                current_count = len(level.enemies)
+
+            elif enemy_type == "flying":
+                current_count = len(level.flying_enemies)
+
+            else:
+                current_count = len(level.underground_enemies)
+
+            total_count = (
+                current_count
+                + pending_enemy_spawns[enemy_type]
+            )
+
+            if total_count < enemy_limits[enemy_type]:
+                available_types.append(enemy_type)
+
+        # Escolhe uma categoria disponível
+        if available_types:
+
+            for _ in range(len(enemy_types)):
+
+                selected_type = enemy_types[
+                    spawn_type_index % len(enemy_types)
+                ]
+
+                spawn_type_index += 1
+
+                if selected_type in available_types:
+
+                    concurrency.request_enemy_spawn(
+                        selected_type
+                    )
+
+                    pending_enemy_spawns[selected_type] += 1
+
+                    print(
+                        f"[MAIN] Solicitando inimigo: {selected_type}"
+                    )
+
+                    break
 
         last_spawn_request = current_time
 
@@ -179,14 +276,15 @@ while running:
 
         level.update(player)
 
-        # Moedas
+        # Coleta de moedas
         for coin in level.coins[:]:
 
             if player.rect.colliderect(coin.rect):
+
                 stats.collect_coin()
                 level.coins.remove(coin)
 
-        # Munição
+        # Coleta de munição
         for pickup in level.ammo_pickups[:]:
 
             if player.rect.colliderect(pickup.rect):
@@ -194,12 +292,25 @@ while running:
                 if stats.collect_ammo():
                     level.ammo_pickups.remove(pickup)
 
-        # Atualiza projéteis
+        # Coleta de escudos
+        for pickup in level.shield_pickups[:]:
+
+            if player.rect.colliderect(pickup.rect):
+
+                stats.activate_shield()
+                level.shield_pickups.remove(pickup)
+
+                print(
+                    "[MAIN] Escudo ativado por 10 segundos!"
+                )
+
+        # Atualização dos projéteis
         for projectile in projectiles[:]:
 
             projectile.update()
 
             if projectile.is_outside_world():
+
                 projectiles.remove(projectile)
                 continue
 
@@ -252,31 +363,36 @@ while running:
                     stats.take_damage()
                     underground_enemy.rocks.remove(rock)
 
-                    print("[MAIN] O jogador foi atingido por uma pedra!")
+                    print(
+                        "[MAIN] O jogador foi atingido por uma pedra!"
+                    )
 
-        # Colisão do jogador com inimigos
+        # Colisão com inimigos
         player_touching_enemy = False
 
-        all_enemies = (
-            level.enemies + level.flying_enemies
-        )
+        # O escudo impede batalhas por contato
+        if not stats.has_shield():
 
-        # Apenas inimigos subterrâneos visíveis podem iniciar batalha
-        for enemy in level.underground_enemies:
+            all_enemies = (
+                level.enemies + level.flying_enemies
+            )
 
-            if not enemy.hidden:
-                all_enemies.append(enemy)
+            # Apenas inimigos subterrâneos visíveis
+            for enemy in level.underground_enemies:
 
-        for enemy in all_enemies:
+                if not enemy.hidden:
+                    all_enemies.append(enemy)
 
-            if player.rect.colliderect(enemy.rect):
+            for enemy in all_enemies:
 
-                player_touching_enemy = True
+                if player.rect.colliderect(enemy.rect):
 
-                if not collision_detected:
-                    math_battle.start(enemy)
+                    player_touching_enemy = True
 
-                break
+                    if not collision_detected:
+                        math_battle.start(enemy)
+
+                    break
 
         collision_detected = player_touching_enemy
 
@@ -302,7 +418,7 @@ while running:
     clock.tick(FPS)
 
 
-# Encerra as threads antes de fechar o Pygame
+# Encerramento das threads
 concurrency.shutdown()
 
 pygame.quit()

@@ -14,22 +14,24 @@ class ConcurrencyManager:
         # Fila de resultados produzidos pelas threads
         self.results = queue.Queue()
 
-        # Semáforo: permite no máximo 2 processamentos simultâneos
+        # Permite no máximo 2 processamentos simultâneos
         self.semaphore = threading.Semaphore(2)
 
-        # Sinaliza o encerramento das threads
+        # Controla o encerramento das threads
         self.stop_event = threading.Event()
 
-        # Posições possíveis para novos inimigos
-        self.spawn_positions = [
-            850,
-            1100,
-            1300,
-            1550,
-            1850,
-            2150,
-            2400
-        ]
+        # Posições possíveis para cada tipo de inimigo
+        self.spawn_positions = {
+            "terrestrial": [
+                850, 1100, 1300, 1550, 1850, 2150, 2400
+            ],
+            "flying": [
+                900, 1250, 1600, 1950, 2250
+            ],
+            "underground": [
+                800, 1150, 1450, 1750, 2050, 2350
+            ]
+        }
 
         # Cria três threads de trabalho
         self.workers = []
@@ -49,43 +51,45 @@ class ConcurrencyManager:
 
         while True:
 
-            # Aguarda uma tarefa
             task = self.tasks.get()
 
-            # None sinaliza encerramento
             if task is None:
                 self.tasks.task_done()
                 break
 
             try:
 
-                # Controla o acesso simultâneo ao processamento
                 with self.semaphore:
 
                     if not self.stop_event.is_set():
 
-                        # Processamento em segundo plano
-                        spawn_x = random.choice(
-                            self.spawn_positions
-                        )
+                        enemy_type = task
+
+                        positions = self.spawn_positions[enemy_type]
+
+                        spawn_x = random.choice(positions)
 
                         result = {
                             "type": "spawn_enemy",
+                            "enemy_type": enemy_type,
                             "x": spawn_x
                         }
 
-                        # Envia o resultado para a thread principal
+                        # Entrega o resultado à thread principal
                         self.results.put(result)
 
             finally:
 
                 self.tasks.task_done()
 
-    def request_enemy_spawn(self):
+    def request_enemy_spawn(self, enemy_type):
 
-        if not self.stop_event.is_set():
+        if (
+            not self.stop_event.is_set()
+            and enemy_type in self.spawn_positions
+        ):
 
-            self.tasks.put("spawn_enemy")
+            self.tasks.put(enemy_type)
 
     def get_results(self):
 
@@ -106,7 +110,6 @@ class ConcurrencyManager:
 
     def shutdown(self):
 
-        # Solicita o encerramento
         self.stop_event.set()
 
         # Envia um sinal de parada para cada worker
