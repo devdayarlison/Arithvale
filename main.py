@@ -14,6 +14,7 @@ from levels.level import Level
 from systems.camera import Camera
 from systems.player_stats import PlayerStats
 from systems.hud import HUD
+from systems.math_battle import MathBattle
 
 
 def reset_game():
@@ -43,11 +44,12 @@ level = Level()
 camera = Camera()
 stats = PlayerStats()
 hud = HUD()
+math_battle = MathBattle()
 
 # Criação do jogador
 player = Player(100, 600)
 
-# Controle para evitar mensagens repetidas de colisão
+# Controle de colisão
 collision_detected = False
 
 # Loop principal
@@ -63,9 +65,17 @@ while running:
         if event.type == pygame.QUIT:
             running = False
 
-        if event.type == pygame.KEYDOWN:
+        # Eventos da batalha matemática
+        if math_battle.active:
+            math_battle.handle_event(
+                event,
+                stats,
+                level
+            )
 
-            # Comandos de pulo
+        # Eventos normais do jogo
+        elif event.type == pygame.KEYDOWN:
+
             if event.key in (
                 pygame.K_SPACE,
                 pygame.K_w,
@@ -73,52 +83,56 @@ while running:
             ):
                 jump_pressed = True
 
-            # TESTE: tecla K causa 1 ponto de dano
-            if event.key == pygame.K_k:
-                stats.take_damage()
-
     # Verifica se o jogador perdeu todas as vidas
     if stats.is_dead():
 
         level, player, stats = reset_game()
 
         camera = Camera()
+        math_battle = MathBattle()
+
         collision_detected = False
 
-    # Captura das teclas pressionadas
+    # Captura as teclas pressionadas
     keys = pygame.key.get_pressed()
 
-    # Atualização do jogador
-    player.update(
-        keys,
-        jump_pressed,
-        level.platforms
-    )
+    # Atualiza o jogo somente quando não existe batalha
+    if not math_battle.active:
 
-    # Atualização do cenário e dos inimigos
-    level.update()
+        # Atualização do jogador
+        player.update(
+            keys,
+            jump_pressed,
+            level.platforms
+        )
 
-    # Verifica colisões com moedas
-    for coin in level.coins[:]:
+        # Atualização dos inimigos
+        level.update()
 
-        if player.rect.colliderect(coin.rect):
-            stats.collect_coin()
-            level.coins.remove(coin)
+        # Verifica colisões com moedas
+        for coin in level.coins[:]:
 
-    # Verifica colisões com inimigos
-    player_touching_enemy = False
+            if player.rect.colliderect(coin.rect):
+                stats.collect_coin()
+                level.coins.remove(coin)
 
-    for enemy in level.enemies:
+        # Verifica colisões com inimigos
+        player_touching_enemy = False
 
-        if player.rect.colliderect(enemy.rect):
-            player_touching_enemy = True
-            break
+        for enemy in level.enemies:
 
-    if player_touching_enemy and not collision_detected:
+            if player.rect.colliderect(enemy.rect):
 
-        print("Colisão com inimigo detectada!")
+                player_touching_enemy = True
 
-    collision_detected = player_touching_enemy
+                # Inicia a batalha somente uma vez
+                if not collision_detected:
+
+                    math_battle.start(enemy)
+
+                break
+
+        collision_detected = player_touching_enemy
 
     # Atualização da câmera
     camera.update(player)
@@ -133,6 +147,9 @@ while running:
 
     # Desenho da interface
     hud.draw(screen, stats)
+
+    # Desenho da batalha por cima do jogo
+    math_battle.draw(screen, stats)
 
     # Atualização da tela
     pygame.display.flip()
