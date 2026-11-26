@@ -7,6 +7,7 @@ from settings import (
 )
 
 from entities.coin import Coin
+from entities.enemy import Enemy
 
 
 class Level:
@@ -57,6 +58,24 @@ class Level:
             Coin(2380, 410),
         ]
 
+        # Inimigos terrestres
+        self.enemies = [
+
+            Enemy(
+                x=500,
+                y=620,
+                left_limit=400,
+                right_limit=750
+            )
+
+        ]
+
+    def update(self):
+
+        # Atualiza os inimigos
+        for enemy in self.enemies:
+            enemy.update()
+
     def draw(self, screen, camera_offset):
 
         # Desenha as plataformas
@@ -73,3 +92,7 @@ class Level:
         # Desenha as moedas
         for coin in self.coins:
             coin.draw(screen, camera_offset)
+
+        # Desenha os inimigos
+        for enemy in self.enemies:
+            enemy.draw(screen, camera_offset)

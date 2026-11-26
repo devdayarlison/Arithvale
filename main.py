@@ -18,6 +18,7 @@ from systems.hud import HUD
 
 def reset_game():
     """Recria os elementos principais do jogo."""
+
     new_level = Level()
     new_player = Player(100, 600)
     new_stats = PlayerStats()
@@ -45,6 +46,9 @@ hud = HUD()
 
 # Criação do jogador
 player = Player(100, 600)
+
+# Controle para evitar mensagens repetidas de colisão
+collision_detected = False
 
 # Loop principal
 running = True
@@ -79,6 +83,7 @@ while running:
         level, player, stats = reset_game()
 
         camera = Camera()
+        collision_detected = False
 
     # Captura das teclas pressionadas
     keys = pygame.key.get_pressed()
@@ -90,12 +95,30 @@ while running:
         level.platforms
     )
 
+    # Atualização do cenário e dos inimigos
+    level.update()
+
     # Verifica colisões com moedas
     for coin in level.coins[:]:
 
         if player.rect.colliderect(coin.rect):
             stats.collect_coin()
             level.coins.remove(coin)
+
+    # Verifica colisões com inimigos
+    player_touching_enemy = False
+
+    for enemy in level.enemies:
+
+        if player.rect.colliderect(enemy.rect):
+            player_touching_enemy = True
+            break
+
+    if player_touching_enemy and not collision_detected:
+
+        print("Colisão com inimigo detectada!")
+
+    collision_detected = player_touching_enemy
 
     # Atualização da câmera
     camera.update(player)
