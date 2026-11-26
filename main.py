@@ -29,7 +29,6 @@ def reset_game():
     return new_level, new_player, new_stats
 
 
-# Inicialização do Pygame
 pygame.init()
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -47,10 +46,9 @@ stats = PlayerStats()
 hud = HUD()
 math_battle = MathBattle()
 
-# Sistema de concorrência
+# Concorrência
 concurrency = ConcurrencyManager()
 
-# Controle de geração de inimigos
 pending_enemy_spawns = 0
 last_spawn_request = pygame.time.get_ticks()
 spawn_interval = 10000
@@ -58,7 +56,7 @@ spawn_interval = 10000
 # Jogador
 player = Player(100, 600)
 
-# Lista de projéteis
+# Projéteis do jogador
 projectiles = []
 
 collision_detected = False
@@ -124,17 +122,18 @@ while running:
         projectiles = []
         collision_detected = False
 
-    # Recebe os resultados das threads
-    # A criação dos inimigos acontece na thread principal
+    # Recebe resultados das threads
     for result in concurrency.get_results():
 
-        pending_enemy_spawns -= 1
+        pending_enemy_spawns = max(
+            0,
+            pending_enemy_spawns - 1
+        )
 
         if result["type"] == "spawn_enemy":
 
             spawn_x = result["x"]
 
-            # Evita criar inimigos muito próximos do jogador
             if abs(spawn_x - player.rect.x) > 250:
 
                 new_enemy = Enemy(
@@ -150,7 +149,7 @@ while running:
                     f"[MAIN] Novo inimigo criado em x={spawn_x}"
                 )
 
-    # Solicita novos inimigos em segundo plano
+    # Solicita novos inimigos terrestres
     current_time = pygame.time.get_ticks()
 
     if current_time - last_spawn_request >= spawn_interval:
@@ -178,7 +177,7 @@ while running:
             level.platforms
         )
 
-        level.update()
+        level.update(player)
 
         # Moedas
         for coin in level.coins[:]:
@@ -204,18 +203,71 @@ while running:
                 projectiles.remove(projectile)
                 continue
 
-            # Colisão do projétil com inimigos
+            hit_enemy = False
+
+            # Inimigos terrestres
             for enemy in level.enemies[:]:
 
                 if projectile.rect.colliderect(enemy.rect):
+
                     level.enemies.remove(enemy)
                     projectiles.remove(projectile)
+                    hit_enemy = True
                     break
+
+            # Inimigos voadores
+            if not hit_enemy:
+
+                for enemy in level.flying_enemies[:]:
+
+                    if projectile.rect.colliderect(enemy.rect):
+
+                        level.flying_enemies.remove(enemy)
+                        projectiles.remove(projectile)
+                        hit_enemy = True
+                        break
+
+            # Inimigos subterrâneos
+            if not hit_enemy:
+
+                for enemy in level.underground_enemies[:]:
+
+                    if (
+                        not enemy.hidden
+                        and projectile.rect.colliderect(enemy.rect)
+                    ):
+
+                        level.underground_enemies.remove(enemy)
+                        projectiles.remove(projectile)
+                        hit_enemy = True
+                        break
+
+        # Colisão das pedras com o jogador
+        for underground_enemy in level.underground_enemies:
+
+            for rock in underground_enemy.rocks[:]:
+
+                if player.rect.colliderect(rock.rect):
+
+                    stats.take_damage()
+                    underground_enemy.rocks.remove(rock)
+
+                    print("[MAIN] O jogador foi atingido por uma pedra!")
 
         # Colisão do jogador com inimigos
         player_touching_enemy = False
 
-        for enemy in level.enemies:
+        all_enemies = (
+            level.enemies + level.flying_enemies
+        )
+
+        # Apenas inimigos subterrâneos visíveis podem iniciar batalha
+        for enemy in level.underground_enemies:
+
+            if not enemy.hidden:
+                all_enemies.append(enemy)
+
+        for enemy in all_enemies:
 
             if player.rect.colliderect(enemy.rect):
 
@@ -236,7 +288,6 @@ while running:
 
     level.draw(screen, camera.offset)
 
-    # Projéteis
     for projectile in projectiles:
         projectile.draw(screen, camera.offset)
 
