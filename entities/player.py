@@ -8,7 +8,7 @@ from settings import (
     GRAVITY,
     JUMP_FORCE,
     MAX_FALL_SPEED,
-    WIDTH,
+    WORLD_WIDTH,
     PLAYER_COLOR
 )
 
@@ -51,7 +51,7 @@ class Player:
 
         self.rect.x += dx
 
-        # Colisão horizontal
+        # Colisão horizontal com plataformas
         for platform in platforms:
             if self.rect.colliderect(platform):
                 if dx > 0:
@@ -59,12 +59,12 @@ class Player:
                 elif dx < 0:
                     self.rect.left = platform.right
 
-        # Limites da tela
+        # Limites do mundo
         if self.rect.left < 0:
             self.rect.left = 0
 
-        if self.rect.right > WIDTH:
-            self.rect.right = WIDTH
+        if self.rect.right > WORLD_WIDTH:
+            self.rect.right = WORLD_WIDTH
 
         # Gravidade
         self.velocity_y += GRAVITY
@@ -77,7 +77,7 @@ class Player:
 
         self.on_ground = False
 
-        # Colisão vertical
+        # Colisão vertical com plataformas
         for platform in platforms:
             if self.rect.colliderect(platform):
 
@@ -96,9 +96,13 @@ class Player:
             self.on_ground = False
             self.jump_buffer = 0
 
-    def draw(self, screen):
+    def draw(self, screen, camera_offset):
+
+        # Converte a posição do mundo para a posição da tela
+        screen_rect = self.rect.move(-camera_offset, 0)
+
         pygame.draw.rect(
             screen,
             PLAYER_COLOR,
-            self.rect
+            screen_rect
         )

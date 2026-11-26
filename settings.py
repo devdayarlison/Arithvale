@@ -4,6 +4,9 @@ WIDTH = 1280
 HEIGHT = 720
 FPS = 60
 
+# Dimensões do mundo
+WORLD_WIDTH = 2560
+
 # Configurações do jogador
 PLAYER_WIDTH = 40
 PLAYER_HEIGHT = 60

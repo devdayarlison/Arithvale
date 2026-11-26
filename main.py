@@ -11,6 +11,7 @@ from settings import (
 
 from entities.player import Player
 from levels.level import Level
+from systems.camera import Camera
 
 
 # Inicialização do Pygame
@@ -18,14 +19,16 @@ pygame.init()
 
 # Configuração da janela
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
+
 pygame.display.set_caption(
     "Arithvale - Aventura Além dos Números"
 )
 
 clock = pygame.time.Clock()
 
-# Criação do cenário
+# Criação dos sistemas
 level = Level()
+camera = Camera()
 
 # Criação do jogador
 player = Player(100, 600)
@@ -35,17 +38,20 @@ running = True
 
 while running:
 
-    # Controle de eventos
     jump_pressed = False
 
+    # Controle de eventos
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
             running = False
 
-        # Detecta o comando de pulo
         if event.type == pygame.KEYDOWN:
-            if event.key in (pygame.K_SPACE, pygame.K_w, pygame.K_UP):
+            if event.key in (
+                pygame.K_SPACE,
+                pygame.K_w,
+                pygame.K_UP
+            ):
                 jump_pressed = True
 
     # Captura das teclas pressionadas
@@ -58,14 +64,18 @@ while running:
         level.platforms
     )
 
-    # Desenha o cenário
+    # Atualização da câmera
+    camera.update(player)
+
+    # Desenho do cenário
     screen.fill(BACKGROUND_COLOR)
-    level.draw(screen)
 
-    # Desenha o jogador
-    player.draw(screen)
+    level.draw(screen, camera.offset)
 
-    # Atualiza a tela
+    # Desenho do jogador
+    player.draw(screen, camera.offset)
+
+    # Atualização da tela
     pygame.display.flip()
 
     # Controle de FPS
