@@ -28,7 +28,19 @@ from systems.concurrency_manager import ConcurrencyManager
 
 pygame.init()
 
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
+# ==================================================
+# CONFIGURAÇÃO DA TELA
+# ==================================================
+
+fullscreen = True
+
+display = pygame.display.set_mode(
+    (0, 0),
+    pygame.FULLSCREEN
+)
+
+# Superfície lógica: mantém as dimensões originais do jogo.
+screen = pygame.Surface((WIDTH, HEIGHT))
 
 pygame.display.set_caption(
     "Arithvale - Aventura Além dos Números"
@@ -37,7 +49,85 @@ pygame.display.set_caption(
 clock = pygame.time.Clock()
 
 
-# Fontes
+def toggle_fullscreen():
+
+    global display
+    global fullscreen
+
+    fullscreen = not fullscreen
+
+    if fullscreen:
+
+        display = pygame.display.set_mode(
+            (0, 0),
+            pygame.FULLSCREEN
+        )
+
+    else:
+
+        display = pygame.display.set_mode(
+            (WIDTH, HEIGHT)
+        )
+
+
+def get_logical_mouse_position(position):
+
+    display_width, display_height = display.get_size()
+
+    scale = min(
+        display_width / WIDTH,
+        display_height / HEIGHT
+    )
+
+    rendered_width = int(WIDTH * scale)
+    rendered_height = int(HEIGHT * scale)
+
+    offset_x = (display_width - rendered_width) // 2
+    offset_y = (display_height - rendered_height) // 2
+
+    logical_x = (position[0] - offset_x) / scale
+    logical_y = (position[1] - offset_y) / scale
+
+    return (
+        int(logical_x),
+        int(logical_y)
+    )
+
+
+def present_screen():
+
+    display_width, display_height = display.get_size()
+
+    scale = min(
+        display_width / WIDTH,
+        display_height / HEIGHT
+    )
+
+    rendered_width = int(WIDTH * scale)
+    rendered_height = int(HEIGHT * scale)
+
+    scaled_screen = pygame.transform.scale(
+        screen,
+        (rendered_width, rendered_height)
+    )
+
+    offset_x = (display_width - rendered_width) // 2
+    offset_y = (display_height - rendered_height) // 2
+
+    display.fill((0, 0, 0))
+
+    display.blit(
+        scaled_screen,
+        (offset_x, offset_y)
+    )
+
+    pygame.display.flip()
+
+
+# ==================================================
+# FONTES
+# ==================================================
+
 title_font = pygame.font.Font(None, 105)
 subtitle_font = pygame.font.Font(None, 32)
 button_font = pygame.font.Font(None, 42)
@@ -48,7 +138,10 @@ stage_font = pygame.font.Font(None, 36)
 narrative_font = pygame.font.Font(None, 26)
 
 
-# Estados do jogo
+# ==================================================
+# ESTADOS DO JOGO
+# ==================================================
+
 game_state = "menu"
 
 current_stage = 1
@@ -70,7 +163,10 @@ hud = HUD()
 math_battle = None
 
 
-# Concorrência
+# ==================================================
+# CONCORRÊNCIA
+# ==================================================
+
 concurrency = ConcurrencyManager()
 
 pending_enemy_spawns = {
@@ -97,7 +193,10 @@ enemy_types = [
 spawn_type_index = 0
 
 
-# Elementos do jogador
+# ==================================================
+# ELEMENTOS DO JOGADOR
+# ==================================================
+
 projectiles = []
 collision_detected = False
 
@@ -137,6 +236,7 @@ def start_new_game(character_choice=None):
     current_stage = 1
 
     level = Level(current_stage)
+
     player = Player(
         100,
         600,
@@ -350,7 +450,10 @@ def draw_character_card(rect, character, selected):
         )
 
 
-# Botões do menu principal
+# ==================================================
+# BOTÕES DO MENU PRINCIPAL
+# ==================================================
+
 start_button = pygame.Rect(
     WIDTH // 2 - 170,
     390,
@@ -371,6 +474,7 @@ quit_button = pygame.Rect(
     340,
     65
 )
+
 
 # Botões da seleção
 aren_card = pygame.Rect(
@@ -401,6 +505,7 @@ back_character_button = pygame.Rect(
     55
 )
 
+
 # Botão da tela de comandos
 back_button = pygame.Rect(
     WIDTH // 2 - 150,
@@ -410,6 +515,10 @@ back_button = pygame.Rect(
 )
 
 
+# ==================================================
+# LOOP PRINCIPAL
+# ==================================================
+
 running = True
 
 
@@ -417,7 +526,9 @@ while running:
 
     jump_pressed = False
 
-    mouse_position = pygame.mouse.get_pos()
+    mouse_position = get_logical_mouse_position(
+        pygame.mouse.get_pos()
+    )
 
     # Eventos
     for event in pygame.event.get():
@@ -427,6 +538,23 @@ while running:
             running = False
             continue
 
+        # Alternância entre tela cheia e janela.
+        if (
+            event.type == pygame.KEYDOWN
+            and event.key == pygame.K_F11
+        ):
+
+            toggle_fullscreen()
+            continue
+
+        # Converte as coordenadas do mouse para a
+        # resolução lógica do jogo.
+        if event.type == pygame.MOUSEBUTTONDOWN:
+
+            event_mouse_position = get_logical_mouse_position(
+                event.pos
+            )
+
         # Menu principal
         if game_state == "menu":
 
@@ -434,15 +562,15 @@ while running:
 
                 if event.button == 1:
 
-                    if start_button.collidepoint(event.pos):
+                    if start_button.collidepoint(event_mouse_position):
 
                         game_state = "character_select"
 
-                    elif controls_button.collidepoint(event.pos):
+                    elif controls_button.collidepoint(event_mouse_position):
 
                         game_state = "controls"
 
-                    elif quit_button.collidepoint(event.pos):
+                    elif quit_button.collidepoint(event_mouse_position):
 
                         running = False
 
@@ -453,19 +581,19 @@ while running:
 
                 if event.button == 1:
 
-                    if aren_card.collidepoint(event.pos):
+                    if aren_card.collidepoint(event_mouse_position):
 
                         selected_character = "aren"
 
-                    elif liora_card.collidepoint(event.pos):
+                    elif liora_card.collidepoint(event_mouse_position):
 
                         selected_character = "liora"
 
-                    elif confirm_character_button.collidepoint(event.pos):
+                    elif confirm_character_button.collidepoint(event_mouse_position):
 
                         start_new_game(selected_character)
 
-                    elif back_character_button.collidepoint(event.pos):
+                    elif back_character_button.collidepoint(event_mouse_position):
 
                         game_state = "menu"
 
@@ -500,7 +628,7 @@ while running:
 
                 if (
                     event.button == 1
-                    and back_button.collidepoint(event.pos)
+                    and back_button.collidepoint(event_mouse_position)
                 ):
 
                     game_state = "menu"
@@ -1126,12 +1254,17 @@ while running:
                 (WIDTH - 220, 25)
             )
 
-    pygame.display.flip()
+    # Apresenta a superfície lógica na tela física.
+    present_screen()
 
     clock.tick(FPS)
 
 
-# Encerramento das threads
+# ==================================================
+# ENCERRAMENTO
+# ==================================================
+
+# Encerra as threads antes de fechar o Pygame.
 concurrency.shutdown()
 
 pygame.quit()
