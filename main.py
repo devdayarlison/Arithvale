@@ -534,22 +534,13 @@ while running:
                 # Disparo
                 if event.key == pygame.K_f:
 
-                    if stats.use_ammo():
+                    # Só inicia outro disparo quando não existe
+                    # uma animação de disparo em andamento.
+                    if not player.shooting_animation:
 
-                        if player.direction == 1:
-                            projectile_x = player.rect.right
-                        else:
-                            projectile_x = player.rect.left - 18
+                        if stats.use_ammo():
 
-                        projectile_y = player.rect.centery - 4
-
-                        projectiles.append(
-                            Projectile(
-                                projectile_x,
-                                projectile_y,
-                                player.direction
-                            )
-                        )
+                            player.trigger_shoot_animation()
 
                 # Ativar Marco
                 if (
@@ -974,6 +965,24 @@ while running:
                     jump_pressed,
                     level.platforms
                 )
+
+                # Disparo sincronizado com o quadro 04.png.
+                if player.consume_shoot_request():
+
+                    if player.direction == 1:
+                        projectile_x = player.rect.right
+                    else:
+                        projectile_x = player.rect.left - 18
+
+                    projectile_y = player.rect.centery - 4
+
+                    projectiles.append(
+                        Projectile(
+                            projectile_x,
+                            projectile_y,
+                            player.direction
+                        )
+                    )
 
                 level.update(player)
 
