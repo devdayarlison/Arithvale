@@ -1085,8 +1085,16 @@ while running:
 
             keys = pygame.key.get_pressed()
 
+            # Sincroniza os temporizadores durante a batalha
+            if math_battle.active:
+
+                for enemy in level.underground_enemies:
+
+                     enemy.sync_timer()
+
             # Atualização fora da batalha
-            if not math_battle.active:
+            if not math_battle.active:         
+
 
                 player.update(
                     keys,
@@ -1174,8 +1182,9 @@ while running:
 
                         for enemy in level.underground_enemies[:]:
 
+                            
                             if (
-                                not enemy.hidden
+                                enemy.is_vulnerable
                                 and projectile.rect.colliderect(enemy.rect)
                             ):
 
@@ -1205,7 +1214,7 @@ while running:
 
                     for enemy in level.underground_enemies:
 
-                        if not enemy.hidden:
+                        if enemy.is_vulnerable:
                             all_enemies.append(enemy)
 
                     for enemy in all_enemies:
