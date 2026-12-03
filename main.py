@@ -24,6 +24,7 @@ from systems.math_battle import MathBattle
 from systems.concurrency_manager import ConcurrencyManager
 from systems.cutscene import Cutscene
 from systems.interface import Interface
+from systems.stage_transition import StageTransition
 
 
 pygame.init()
@@ -157,6 +158,8 @@ cutscene = Cutscene(
     WIDTH,
     HEIGHT
 )
+
+stage_transition = StageTransition(WIDTH, HEIGHT)
 
 
 # ==================================================
@@ -326,7 +329,8 @@ def start_new_game(character_choice=None):
 
     reset_spawn_system()
 
-    game_state = "playing"
+    stage_transition.start(current_stage, level)
+    game_state = "stage_transition"
 
     print(
         f"[ARITHVALE] "
@@ -572,6 +576,11 @@ while running:
 
                         reset_spawn_system()
 
+                        # Verifica a validade do escudo antes da transição.
+                        stats.has_shield()
+                        stage_transition.start(current_stage, level)
+                        game_state = "stage_transition"
+
                         print(
                             f"[ARITHVALE] "
                             f"Fragmento {current_stage} revelado."
@@ -683,6 +692,7 @@ while running:
         ):
 
             start_new_game()
+            stage_transition.draw(screen)
 
         else:
 
@@ -699,6 +709,30 @@ while running:
         interface.draw_victory(
             screen
         )
+
+    # ==============================================
+    # TRANSIÇÃO ENTRE FRAGMENTOS
+    # ==============================================
+
+    elif game_state == "stage_transition":
+
+        stage_transition.draw(screen)
+
+        if stage_transition.is_finished():
+
+            now = pygame.time.get_ticks()
+
+            # Preserva a duração restante da barreira arcana.
+            if stats.shield_active:
+                stats.shield_end_time += (
+                    now - stage_transition.started_at
+                )
+
+            for enemy in level.underground_enemies:
+                enemy.sync_timer()
+
+            last_spawn_request = now
+            game_state = "playing"
 
     # ==============================================
     # PARTIDA
