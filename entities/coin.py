@@ -1,21 +1,18 @@
 
-import pygame
+from entities.animated_pickup import AnimatedPickup
 
 
-class Coin:
+class Coin(AnimatedPickup):
+
     def __init__(self, x, y):
-        self.rect = pygame.Rect(x, y, 24, 24)
 
-        self.color = (255, 210, 50)
-
-    def draw(self, screen, camera_offset):
-        # Converte a posição do mundo para a tela
-        screen_rect = self.rect.move(-camera_offset, 0)
-
-        # Desenha a moeda como um círculo
-        pygame.draw.circle(
-            screen,
-            self.color,
-            screen_rect.center,
-            12
+        # Configura as dimensões e a animação da moeda
+        super().__init__(
+            x=x,
+            y=y,
+            width=24,
+            height=24,
+            item_type="coin",
+            sprite_size=28,
+            frame_duration=100
         )
