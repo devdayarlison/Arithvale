@@ -7,6 +7,10 @@ class MathBattle:
 
     def __init__(self):
 
+        # ==================================================
+        # ESTADO DA BATALHA
+        # ==================================================
+
         self.active = False
         self.enemy = None
 
@@ -20,10 +24,53 @@ class MathBattle:
         self.feedback_color = (255, 255, 255)
         self.feedback_until = 0
 
-        self.title_font = pygame.font.Font(None, 52)
-        self.question_font = pygame.font.Font(None, 64)
-        self.input_font = pygame.font.Font(None, 48)
-        self.info_font = pygame.font.Font(None, 30)
+        # Notificação de vitória sobre a criatura.
+        self.success_until = 0
+
+        # ==================================================
+        # CONFIGURAÇÕES VISUAIS
+        # ==================================================
+
+        self.panel_width = 700
+        self.panel_height = 480
+
+        self.colors = {
+            "background": (25, 17, 45),
+            "dark": (15, 10, 30),
+            "purple": (100, 65, 155),
+            "purple_light": (185, 140, 245),
+            "gold": (200, 160, 95),
+            "gold_light": (255, 220, 150),
+            "text": (240, 225, 255),
+            "muted": (185, 170, 210),
+            "energy": (205, 65, 105),
+            "energy_light": (255, 145, 170),
+            "energy_empty": (55, 38, 70),
+            "success": (110, 240, 170),
+            "error": (255, 105, 125)
+        }
+
+        # Fontes
+        self.title_font = pygame.font.Font(None, 46)
+        self.question_font = pygame.font.Font(None, 82)
+        self.input_font = pygame.font.Font(None, 52)
+        self.info_font = pygame.font.Font(None, 27)
+        self.small_font = pygame.font.Font(None, 23)
+        self.symbol_font = pygame.font.Font(None, 45)
+
+        self.title_font.set_bold(True)
+        self.question_font.set_bold(True)
+        self.input_font.set_bold(True)
+
+        # Moldura criada somente uma vez.
+        self.panel_surface = self.create_panel()
+
+        # Cache da camada de escurecimento.
+        self.overlay = None
+
+    # ======================================================
+    # INICIALIZAÇÃO DA BATALHA
+    # ======================================================
 
     def start(self, enemy):
 
@@ -31,16 +78,24 @@ class MathBattle:
         self.enemy = enemy
 
         self.answer_text = ""
+
         self.feedback = ""
         self.feedback_until = 0
+        self.success_until = 0
 
         self.generate_question()
+
+    # ======================================================
+    # GERAÇÃO DAS EXPRESSÕES MATEMÁTICAS
+    # ======================================================
 
     def generate_question(self):
 
         while True:
 
-            operation = random.choice(["+", "-", "x"])
+            operation = random.choice(
+                ["+", "-", "x"]
+            )
 
             a = random.randint(2, 12)
             b = random.randint(2, 12)
@@ -69,7 +124,12 @@ class MathBattle:
         self.correct_answer = answer
 
         self.last_question = question
+
         self.answer_text = ""
+
+    # ======================================================
+    # EVENTOS DA BATALHA
+    # ======================================================
 
     def handle_event(self, event, stats, level):
 
@@ -79,209 +139,669 @@ class MathBattle:
         if event.type != pygame.KEYDOWN:
             return
 
+        # Apagar um dígito.
         if event.key == pygame.K_BACKSPACE:
 
             self.answer_text = self.answer_text[:-1]
 
-        elif event.key == pygame.K_RETURN:
+        # Confirmar resposta.
+        elif event.key in (
+            pygame.K_RETURN,
+            pygame.K_KP_ENTER
+        ):
 
-            if self.answer_text == "":
+            if not self.answer_text:
                 return
 
             try:
 
-                player_answer = int(self.answer_text)
+                player_answer = int(
+                    self.answer_text
+                )
 
             except ValueError:
 
                 return
 
+            # ==============================================
+            # RESPOSTA CORRETA
+            # ==============================================
+
             if player_answer == self.correct_answer:
 
-                if stats.lives < stats.max_lives:
+                recovered_energy = (
+                    stats.lives < stats.max_lives
+                )
+
+                if recovered_energy:
+
                     stats.lives += 1
 
-                # Remove o inimigo derrotado
+                # Remove a criatura derrotada.
                 if self.enemy in level.enemies:
 
-                    level.enemies.remove(self.enemy)
+                    level.enemies.remove(
+                        self.enemy
+                    )
 
                 elif self.enemy in level.flying_enemies:
 
-                    level.flying_enemies.remove(self.enemy)
+                    level.flying_enemies.remove(
+                        self.enemy
+                    )
 
                 elif self.enemy in level.underground_enemies:
 
-                    level.underground_enemies.remove(self.enemy)
+                    level.underground_enemies.remove(
+                        self.enemy
+                    )
 
-                self.feedback = (
-                    "Equacao resolvida! A criatura perdeu sua energia."
+                if recovered_energy:
+
+                    self.feedback = (
+                        "Expressão resolvida! +1 de energia."
+                    )
+
+                else:
+
+                    self.feedback = (
+                        "Expressão resolvida! Criatura derrotada."
+                    )
+
+                self.feedback_color = (
+                    self.colors["success"]
                 )
 
-                self.feedback_color = (100, 240, 160)
+                self.success_until = (
+                    pygame.time.get_ticks() + 1800
+                )
 
+                self.feedback_until = 0
+
+                # Retorna imediatamente ao gameplay.
                 self.active = False
                 self.enemy = None
 
+            # ==============================================
+            # RESPOSTA INCORRETA
+            # ==============================================
+
             else:
 
-                # O erro matemático sempre retira uma vida.
-                stats.take_damage(ignore_shield=True)
+                # Erros matemáticos ignoram o escudo.
+                stats.take_damage(
+                    ignore_shield=True
+                )
 
                 self.feedback = (
-                    "Calculo instavel! Voce perdeu uma vida."
+                    "Cálculo instável! -1 de energia."
                 )
 
-                self.feedback_color = (255, 100, 100)
+                self.feedback_color = (
+                    self.colors["error"]
+                )
 
                 self.feedback_until = (
-                    pygame.time.get_ticks() + 1200
+                    pygame.time.get_ticks() + 1500
                 )
 
-                # Nova equação para a próxima tentativa
+                # Outra expressão para a próxima tentativa.
                 self.generate_question()
 
-        elif event.unicode.isdigit():
+        # Digitação numérica.
+        elif event.unicode in "0123456789":
 
-            if len(self.answer_text) < 5:
+            if (
+                event.unicode
+                and len(self.answer_text) < 5
+            ):
+
                 self.answer_text += event.unicode
 
-    def draw(self, screen, stats):
+    # ======================================================
+    # MOLDURA ARCANA
+    # ======================================================
 
-        if not self.active:
-            return
+    def create_panel(self):
 
-        width, height = screen.get_size()
+        width = self.panel_width
+        height = self.panel_height
 
-        overlay = pygame.Surface((width, height))
-        overlay.set_alpha(195)
-        overlay.fill((8, 8, 25))
+        surface = pygame.Surface(
+            (width, height),
+            pygame.SRCALPHA
+        )
 
-        screen.blit(overlay, (0, 0))
+        points = [
+            (20, 2),
+            (width - 21, 2),
+            (width - 3, 20),
+            (width - 3, height - 21),
+            (width - 21, height - 3),
+            (20, height - 3),
+            (2, height - 21),
+            (2, 20)
+        ]
 
-        panel = pygame.Rect(
-            width // 2 - 310,
-            height // 2 - 200,
-            620,
-            400
+        # Fundo principal.
+        pygame.draw.polygon(
+            surface,
+            self.colors["background"],
+            points
+        )
+
+        # Moldura dourada.
+        pygame.draw.polygon(
+            surface,
+            self.colors["gold"],
+            points,
+            width=3
+        )
+
+        # Moldura interna.
+        pygame.draw.rect(
+            surface,
+            self.colors["purple"],
+            pygame.Rect(
+                10,
+                10,
+                width - 20,
+                height - 20
+            ),
+            width=2,
+            border_radius=8
+        )
+
+        # Ornamentos dos cantos.
+        corners = [
+            (18, 18),
+            (width - 19, 18),
+            (18, height - 19),
+            (width - 19, height - 19)
+        ]
+
+        for cx, cy in corners:
+
+            pygame.draw.polygon(
+                surface,
+                self.colors["gold_light"],
+                [
+                    (cx, cy - 6),
+                    (cx + 6, cy),
+                    (cx, cy + 6),
+                    (cx - 6, cy)
+                ]
+            )
+
+        # Divisórias ornamentais.
+        for line_y in (105, 344):
+
+            pygame.draw.line(
+                surface,
+                self.colors["purple"],
+                (28, line_y),
+                (width - 28, line_y),
+                1
+            )
+
+            pygame.draw.polygon(
+                surface,
+                self.colors["gold"],
+                [
+                    (width // 2, line_y - 5),
+                    (width // 2 + 5, line_y),
+                    (width // 2, line_y + 5),
+                    (width // 2 - 5, line_y)
+                ]
+            )
+
+        # Símbolos decorativos.
+        left_symbol = self.symbol_font.render(
+            "Σ",
+            True,
+            self.colors["purple_light"]
+        )
+
+        right_symbol = self.symbol_font.render(
+            "∞",
+            True,
+            self.colors["purple_light"]
+        )
+
+        surface.blit(
+            left_symbol,
+            left_symbol.get_rect(
+                center=(60, 43)
+            )
+        )
+
+        surface.blit(
+            right_symbol,
+            right_symbol.get_rect(
+                center=(width - 60, 43)
+            )
+        )
+
+        return surface
+
+    # ======================================================
+    # TEXTO CENTRALIZADO
+    # ======================================================
+
+    def draw_centered_text(
+        self,
+        screen,
+        text,
+        font,
+        color,
+        x,
+        y
+    ):
+
+        rendered = font.render(
+            str(text),
+            True,
+            color
+        )
+
+        rect = rendered.get_rect(
+            center=(x, y)
+        )
+
+        screen.blit(rendered, rect)
+
+    # ======================================================
+    # ESCURECIMENTO DO CENÁRIO
+    # ======================================================
+
+    def draw_overlay(self, screen):
+
+        size = screen.get_size()
+
+        if (
+            self.overlay is None
+            or self.overlay.get_size() != size
+        ):
+
+            self.overlay = pygame.Surface(
+                size,
+                pygame.SRCALPHA
+            )
+
+            self.overlay.fill(
+                (8, 5, 23, 185)
+            )
+
+        screen.blit(
+            self.overlay,
+            (0, 0)
+        )
+
+    # ======================================================
+    # EXPRESSÃO MATEMÁTICA
+    # ======================================================
+
+    def draw_question(self, screen, panel):
+
+        question_box = pygame.Rect(
+            panel.centerx - 270,
+            panel.top + 124,
+            540,
+            100
         )
 
         pygame.draw.rect(
             screen,
-            (25, 25, 55),
-            panel,
-            border_radius=18
+            self.colors["dark"],
+            question_box,
+            border_radius=8
         )
 
         pygame.draw.rect(
             screen,
-            (120, 100, 210),
-            panel,
-            width=3,
-            border_radius=18
+            self.colors["purple"],
+            question_box,
+            width=2,
+            border_radius=8
         )
 
-        title = self.title_font.render(
-            "DESAFIO DOS SIMBOLOS",
-            True,
-            (220, 190, 255)
+        display_question = (
+            self.question.replace("x", "×")
+            + " = ?"
         )
 
-        screen.blit(
-            title,
-            title.get_rect(
-                center=(width // 2, height // 2 - 150)
-            )
+        self.draw_centered_text(
+            screen,
+            display_question,
+            self.question_font,
+            self.colors["text"],
+            question_box.centerx,
+            question_box.centery
         )
 
-        subtitle = self.info_font.render(
-            "Resolva a equacao para romper a energia da criatura.",
-            True,
-            (190, 190, 220)
-        )
+    # ======================================================
+    # CAMPO DE RESPOSTA
+    # ======================================================
 
-        screen.blit(
-            subtitle,
-            subtitle.get_rect(
-                center=(width // 2, height // 2 - 105)
-            )
-        )
+    def draw_answer(self, screen, panel):
 
-        question = self.question_font.render(
-            self.question + " = ?",
-            True,
-            (255, 255, 255)
-        )
-
-        screen.blit(
-            question,
-            question.get_rect(
-                center=(width // 2, height // 2 - 40)
-            )
+        self.draw_centered_text(
+            screen,
+            "INSIRA O RESULTADO",
+            self.small_font,
+            self.colors["gold_light"],
+            panel.centerx,
+            panel.top + 245
         )
 
         answer_box = pygame.Rect(
-            width // 2 - 110,
-            height // 2 + 15,
-            220,
-            55
+            panel.centerx - 135,
+            panel.top + 260,
+            270,
+            65
         )
 
         pygame.draw.rect(
             screen,
-            (240, 240, 250),
+            self.colors["dark"],
             answer_box,
             border_radius=8
         )
 
-        answer = self.input_font.render(
-            self.answer_text,
+        error_active = (
+            pygame.time.get_ticks()
+            < self.feedback_until
+        )
+
+        border_color = (
+            self.colors["error"]
+            if error_active
+            else self.colors["gold"]
+        )
+
+        pygame.draw.rect(
+            screen,
+            border_color,
+            answer_box,
+            width=2,
+            border_radius=8
+        )
+
+        # Cursor piscante.
+        cursor_visible = (
+            pygame.time.get_ticks() // 500
+        ) % 2 == 0
+
+        if self.answer_text:
+
+            answer_display = self.answer_text
+
+            if cursor_visible:
+                answer_display += "|"
+
+            answer_color = self.colors["text"]
+
+        else:
+
+            answer_display = (
+                "|" if cursor_visible else ""
+            )
+
+            answer_color = self.colors["purple_light"]
+
+        self.draw_centered_text(
+            screen,
+            answer_display,
+            self.input_font,
+            answer_color,
+            answer_box.centerx,
+            answer_box.centery
+        )
+
+    # ======================================================
+    # INDICADOR DE ENERGIA
+    # ======================================================
+
+    def draw_energy(self, screen, panel, stats):
+
+        max_lives = max(1, stats.max_lives)
+
+        lives = max(
+            0,
+            min(stats.lives, max_lives)
+        )
+
+        bar_width = 300
+        bar_height = 15
+
+        bar_x = panel.centerx - bar_width // 2
+        bar_y = panel.top + 410
+
+        self.draw_centered_text(
+            screen,
+            f"ENERGIA: {lives}/{max_lives}",
+            self.small_font,
+            self.colors["gold_light"],
+            panel.centerx,
+            panel.top + 394
+        )
+
+        gap = 4
+
+        segment_width = (
+            bar_width - gap * (max_lives - 1)
+        ) / max_lives
+
+        for index in range(max_lives):
+
+            segment = pygame.Rect(
+                round(
+                    bar_x
+                    + index * (segment_width + gap)
+                ),
+                bar_y,
+                max(1, round(segment_width)),
+                bar_height
+            )
+
+            active = index < lives
+
+            fill_color = (
+                self.colors["energy"]
+                if active
+                else self.colors["energy_empty"]
+            )
+
+            border_color = (
+                self.colors["energy_light"]
+                if active
+                else self.colors["purple"]
+            )
+
+            pygame.draw.rect(
+                screen,
+                fill_color,
+                segment,
+                border_radius=2
+            )
+
+            pygame.draw.rect(
+                screen,
+                border_color,
+                segment,
+                width=1,
+                border_radius=2
+            )
+
+    # ======================================================
+    # FEEDBACK DE ERRO
+    # ======================================================
+
+    def draw_error_feedback(self, screen, panel):
+
+        if (
+            pygame.time.get_ticks()
+            >= self.feedback_until
+        ):
+
+            return
+
+        self.draw_centered_text(
+            screen,
+            self.feedback,
+            self.info_font,
+            self.feedback_color,
+            panel.centerx,
+            panel.bottom - 29
+        )
+
+    # ======================================================
+    # NOTIFICAÇÃO DE ACERTO
+    # ======================================================
+
+    def draw_success_feedback(self, screen):
+
+        if (
+            pygame.time.get_ticks()
+            >= self.success_until
+        ):
+
+            return
+
+        width, height = screen.get_size()
+
+        rendered = self.info_font.render(
+            self.feedback,
             True,
-            (20, 20, 35)
+            self.colors["success"]
+        )
+
+        text_rect = rendered.get_rect(
+            center=(
+                width // 2,
+                70
+            )
+        )
+
+        notification = text_rect.inflate(
+            48,
+            30
+        )
+
+        pygame.draw.rect(
+            screen,
+            self.colors["background"],
+            notification,
+            border_radius=8
+        )
+
+        pygame.draw.rect(
+            screen,
+            self.colors["success"],
+            notification,
+            width=2,
+            border_radius=8
         )
 
         screen.blit(
-            answer,
-            answer.get_rect(center=answer_box.center)
+            rendered,
+            text_rect
         )
 
-        instruction = self.info_font.render(
-            "Digite o resultado e pressione ENTER",
-            True,
-            (205, 205, 225)
+    # ======================================================
+    # DESENHO COMPLETO DA BATALHA
+    # ======================================================
+
+    def draw(self, screen, stats):
+
+        # Fora da batalha, permite exibir a notificação
+        # de acerto sem interromper o gameplay.
+        if not self.active:
+
+            self.draw_success_feedback(
+                screen
+            )
+
+            return
+
+        width, height = screen.get_size()
+
+        self.draw_overlay(
+            screen
+        )
+
+        panel = self.panel_surface.get_rect(
+            center=(
+                width // 2,
+                height // 2
+            )
         )
 
         screen.blit(
-            instruction,
-            instruction.get_rect(
-                center=(width // 2, height // 2 + 95)
-            )
+            self.panel_surface,
+            panel
         )
 
-        lives = self.info_font.render(
-            f"ENERGIA: {stats.lives}/{stats.max_lives}",
-            True,
-            (255, 220, 130)
+        # Título.
+        self.draw_centered_text(
+            screen,
+            "CONFRONTO ARCANO",
+            self.small_font,
+            self.colors["purple_light"],
+            panel.centerx,
+            panel.top + 24
         )
 
-        screen.blit(
-            lives,
-            lives.get_rect(
-                center=(width // 2, height // 2 + 140)
-            )
+        self.draw_centered_text(
+            screen,
+            "DESAFIO DOS SÍMBOLOS",
+            self.title_font,
+            self.colors["gold_light"],
+            panel.centerx,
+            panel.top + 54
         )
 
-        if pygame.time.get_ticks() < self.feedback_until:
+        # Orientação narrativa.
+        self.draw_centered_text(
+            screen,
+            "Resolva a expressão para romper a energia da criatura.",
+            self.info_font,
+            self.colors["muted"],
+            panel.centerx,
+            panel.top + 86
+        )
 
-            feedback = self.info_font.render(
-                self.feedback,
-                True,
-                self.feedback_color
-            )
+        # Expressão matemática.
+        self.draw_question(
+            screen,
+            panel
+        )
 
-            screen.blit(
-                feedback,
-                feedback.get_rect(
-                    center=(width // 2, height // 2 + 180)
-                )
-            )
+        # Campo de resposta.
+        self.draw_answer(
+            screen,
+            panel
+        )
+
+        # Comandos.
+        self.draw_centered_text(
+            screen,
+            "ENTER - Confirmar    BACKSPACE - Apagar",
+            self.small_font,
+            self.colors["muted"],
+            panel.centerx,
+            panel.top + 365
+        )
+
+        # Energia do explorador.
+        self.draw_energy(
+            screen,
+            panel,
+            stats
+        )
+
+        # Feedback de resposta incorreta.
+        self.draw_error_feedback(
+            screen,
+            panel
+        )
